@@ -1,0 +1,76 @@
+import express from 'express';
+import { supabase } from '../../lib/supabase.js';
+import { requireAuth } from '../../middleware/auth.js';
+import { requireRole } from '../../middleware/roleGuard.js';
+
+const router = express.Router();
+
+// POST /applications/:id/accept — business accepts an applicant
+router.post('/:id/accept', requireAuth, requireRole('business'), async (req, res) => {
+  try {
+    const { id: applicationId } = req.params;
+
+    // Verify business owns the project for this application
+    const { data: app } = await supabase
+      .from('applications')
+      .select('id, project_id, student_id, status')
+      .eq('id', applicationId)
+      .single();
+
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+
+    const { data: project } = await supabase
+      .from('projects')
+      .select('business_id')
+      .eq('id', app.project_id)
+      .single();
+
+    if (project?.business_id !== req.user.id) {
+      return res.status(403).json({ error: 'Not your project.' });
+    }
+
+    const { data, error } = await supabase
+      .from('applications')
+      .update({ status: 'accepted' })
+      .eq('id', applicationId)
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.message });
+
+    // Update project status to in_progress
+    await supabase.from('projects')
+      .update({ status: 'in_progress' })
+      .eq('id', app.project_id);
+
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /applications?project_id= — list applications for a project (business)
+router.get('/', requireAuth, async (req, res) => {
+  try {
+    const { project_id } = req.query;
+    let query = supabase.from('applications').select(`
+      *,
+      student:users!student_id(id, full_name, email),
+      project:projects!project_id(id, title, business_id)
+    `);
+
+    if (req.user.role === 'student') {
+      query = query.eq('student_id', req.user.id);
+    } else if (req.user.role === 'business' && project_id) {
+      query = query.eq('project_id', project_id);
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+export default router;

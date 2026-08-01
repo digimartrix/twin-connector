@@ -1,0 +1,67 @@
+import express from 'express';
+import { supabase } from '../../lib/supabase.js';
+import { requireAuth } from '../../middleware/auth.js';
+import { requireRole } from '../../middleware/roleGuard.js';
+
+const router = express.Router();
+
+// PUT /goals/:id/complete — student or mentor marks goal done
+router.put('/:id/complete', requireAuth, requireRole('student', 'mentor'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { id: userId, role } = req.user;
+
+    // Verify access: student owns the mentorship, or mentor owns the mentorship
+    const { data: goal } = await supabase
+      .from('mentor_goals')
+      .select('id, mentorship_id, status')
+      .eq('id', id)
+      .single();
+
+    if (!goal) return res.status(404).json({ error: 'Goal not found.' });
+
+    const { data: mship } = await supabase
+      .from('mentorships')
+      .select('student_id, mentor_id')
+      .eq('id', goal.mentorship_id)
+      .single();
+
+    const allowed = (role === 'student' && mship.student_id === userId) ||
+                    (role === 'mentor'  && mship.mentor_id  === userId);
+
+    if (!allowed) return res.status(403).json({ error: 'Not authorized to update this goal.' });
+
+    const { data, error } = await supabase
+      .from('mentor_goals')
+      .update({ status: 'done' })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /goals?mentorship_id=... — list goals for a mentorship
+router.get('/', requireAuth, async (req, res) => {
+  try {
+    const { mentorship_id } = req.query;
+    if (!mentorship_id) return res.status(400).json({ error: 'mentorship_id is required.' });
+
+    const { data, error } = await supabase
+      .from('mentor_goals')
+      .select('*')
+      .eq('mentorship_id', mentorship_id)
+      .order('due_date', { ascending: true });
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+export default router;

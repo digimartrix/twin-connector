@@ -1,0 +1,502 @@
+// BusinessDashboard — Premium company workspace for posting projects & reviewing student work
+import React, { useState, useEffect } from 'react';
+import {
+  Plus, Star, CheckCircle2, FileText, Calendar, Users,
+  Building2, ChevronRight, AlertCircle, ExternalLink,
+  TrendingUp, Bell, UserCircle, LayoutDashboard, Briefcase,
+  MessageCircle, Eye
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import Navbar from '../components/Navbar';
+import SidebarNav from '../components/SidebarNav';
+import BottomTabBar from '../components/BottomTabBar';
+import Button from '../components/Button';
+import Modal from '../components/Modal';
+import TrackTag from '../components/TrackTag';
+import Card from '../components/Card';
+import OfflineBanner from '../components/OfflineBanner';
+import { autoMapBusinessRating } from '../lib/autoDataMapper';
+
+// ── Demo Data ─────────────────────────────────────────────────────────────────
+const INIT_PROJECTS = [
+  {
+    id: 'proj-101',
+    title: 'Full-Stack Customer SaaS Analytics Portal',
+    description: 'Build a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints.',
+    skills_required: ['React', 'TypeScript', 'Node.js'],
+    deadline: '2026-08-30',
+    status: 'open',
+    applicantsCount: 3,
+    track: { name: 'Tech / Web Development' },
+    postedDate: '2026-07-10',
+  },
+  {
+    id: 'proj-102',
+    title: 'Retention Telemetry & Growth Funnel Dashboard',
+    description: 'Design and implement automated retention dashboards for tracking cohort conversion rates.',
+    skills_required: ['Python', 'PostgreSQL', 'Data Analytics'],
+    deadline: '2026-09-15',
+    status: 'open',
+    applicantsCount: 2,
+    track: { name: 'Data / Analytics' },
+    postedDate: '2026-07-15',
+  },
+];
+
+const INIT_SUBMISSIONS = [
+  {
+    id: 'sub-201',
+    studentName: 'Vikram Selvan',
+    studentCollege: 'PSG College of Technology',
+    projectTitle: 'Full-Stack Customer SaaS Analytics Portal',
+    workLink: 'https://github.com/example/saas-customer-portal',
+    submittedAt: '2 days ago',
+    rated: false,
+    rating: null,
+  },
+];
+
+const INIT_ENDORSED = [
+  {
+    id: 'end-301',
+    studentName: 'Arjun Mehta',
+    projectTitle: 'Brand Identity & UI Component Library',
+    rating: 5.0,
+    mentor: 'Priya Krishnan (Google)',
+    date: '2026-07-01',
+  },
+];
+
+const TRACKS = ['Tech / Web Development', 'Design / UI-UX', 'Marketing / Business', 'Data / Analytics'];
+
+export default function BusinessDashboard() {
+  const { user, profile } = useAuth();
+  const [activeTab, setActiveTab]   = useState('home');
+
+  const [projects, setProjects]     = useState(() => {
+    const saved = localStorage.getItem('tc_biz_projects');
+    return saved ? JSON.parse(saved) : INIT_PROJECTS;
+  });
+  const [submissions, setSubmissions] = useState(() => {
+    const saved = localStorage.getItem('tc_biz_submissions');
+    return saved ? JSON.parse(saved) : INIT_SUBMISSIONS;
+  });
+  const [endorsed]                  = useState(INIT_ENDORSED);
+
+  const [showPostModal, setShowPostModal] = useState(false);
+  const [showRateModal, setShowRateModal] = useState(null);
+  const [rateVal, setRateVal]             = useState(5);
+  const [form, setForm]                   = useState({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
+  const [successMsg, setSuccessMsg]       = useState('');
+
+  useEffect(() => { localStorage.setItem('tc_biz_projects', JSON.stringify(projects)); }, [projects]);
+  useEffect(() => { localStorage.setItem('tc_biz_submissions', JSON.stringify(submissions)); }, [submissions]);
+
+  function flash(msg) { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 5000); }
+
+  function handlePostProject(e) {
+    e.preventDefault();
+    const newProj = {
+      id: 'proj-' + Date.now(),
+      title: form.title,
+      description: form.description,
+      skills_required: form.skills.split(',').map(s => s.trim()).filter(Boolean),
+      deadline: form.deadline || '2026-10-01',
+      status: 'open',
+      applicantsCount: 0,
+      track: { name: form.track },
+      postedDate: new Date().toISOString().slice(0, 10),
+    };
+    setProjects(prev => [newProj, ...prev]);
+    setShowPostModal(false);
+    setForm({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
+    flash('✅ Project posted! Students and their mentors have been notified.');
+  }
+
+  function handleRateSubmission(subId) {
+    autoMapBusinessRating(subId, rateVal);
+    setSubmissions(prev => prev.map(s =>
+      s.id === subId ? { ...s, rated: true, rating: rateVal } : s
+    ));
+    setShowRateModal(null);
+    flash(`✅ You gave ${rateVal}⭐ stars! Deliverable rating auto-mapped to student mentor Priya Krishnan for final endorsement.`);
+  }
+
+  const pendingReviews = submissions.filter(s => !s.rated);
+
+  const TABS = [
+    { key: 'home',       label: '🏠 My Home',            icon: LayoutDashboard },
+    { key: 'projects',   label: '📋 My Projects',         icon: Briefcase },
+    { key: 'review',     label: `⭐ Review Work${pendingReviews.length > 0 ? ` (${pendingReviews.length})` : ''}`, icon: Star },
+    { key: 'talent',     label: '🎓 Verified Talent',     icon: Users },
+    { key: 'profile',    label: '🏢 Company Profile',     icon: Building2 },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui">
+      <OfflineBanner />
+      <Navbar />
+      <div className="flex pt-16">
+        <SidebarNav />
+        <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
+
+          {/* Header */}
+          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#FF9F1C]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] text-[#FF9F1C] font-semibold mb-0.5">🏢 Company Account</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                Hi, {profile?.company_name || user?.full_name?.split(' ')[0] || 'Nova Labs'}!
+              </h1>
+              <p className="text-slate-400 text-xs mt-1">
+                Post real projects → Students apply → Get verified work back, for free (or low-cost).
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <Button onClick={() => setShowPostModal(true)} icon={<Plus size={15} />}>
+                Post a New Project
+              </Button>
+              {pendingReviews.length > 0 && (
+                <p className="text-[10px] text-[#FF9F1C] font-semibold">
+                  ⚠️ {pendingReviews.length} student submission needs your rating
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Flash message */}
+          {successMsg && (
+            <div className="mb-5 p-4 rounded-2xl bg-[#00C49F]/10 border border-[#00C49F]/30 text-xs font-bold text-[#00C49F] flex items-center gap-2 animate-fade-in">
+              <CheckCircle2 size={16} /> {successMsg}
+            </div>
+          )}
+
+          {/* Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 border-b border-white/10 no-scrollbar">
+            {TABS.map(tab => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
+                    ${isActive ? 'bg-[#FF9F1C] text-[#050A18] border-[#FF9F1C]' : 'bg-[#0B1530] text-slate-300 border-white/10 hover:border-[#FF9F1C]/40 hover:text-white'}`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── TAB: HOME ─────────────────────────────────────────────────────── */}
+          {activeTab === 'home' && (
+            <div className="space-y-8 animate-fade-in">
+              {/* How it works (for businesses) */}
+              <div className="p-5 rounded-3xl bg-[#0052FF]/8 border border-[#0052FF]/25">
+                <p className="text-[11px] font-bold text-[#0052FF] uppercase tracking-wider mb-3">How Twin Connect works for your company</p>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  {[
+                    { step: '1', icon: '📋', label: 'Post a project', desc: 'Describe what you need (website, data analysis, design, etc.) and what skills are required.' },
+                    { step: '2', icon: '👨‍🎓', label: 'A student works on it', desc: 'A matched student and their industry mentor work together on your project.' },
+                    { step: '3', icon: '✅', label: 'You rate the work', desc: 'When done, you review and rate the work. The student gets it as a verified credential.' },
+                  ].map(s => (
+                    <div key={s.step} className="p-3 rounded-2xl bg-[#070C18] border border-white/8 text-center">
+                      <span className="text-2xl block mb-1">{s.icon}</span>
+                      <p className="text-sm font-bold text-white mb-1">Step {s.step}: {s.label}</p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">{s.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Stats */}
+              <div>
+                <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📊 Your Activity</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Projects Posted', value: projects.length, sub: 'live on platform', color: '#0052FF' },
+                    { label: 'Student Applicants', value: projects.reduce((a, p) => a + p.applicantsCount, 0), sub: 'across all projects', color: '#00C49F' },
+                    { label: 'Pending Your Review', value: pendingReviews.length, sub: 'student submissions', color: pendingReviews.length > 0 ? '#FF4D4D' : '#00C49F' },
+                    { label: 'Work Endorsed', value: endorsed.length + submissions.filter(s => s.rated).length, sub: 'verified credentials issued', color: '#FF9F1C' },
+                  ].map(card => (
+                    <div key={card.label} className="bg-[#0B1530]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 hover:border-[#FF9F1C]/30 transition-colors">
+                      <span className="text-[11px] text-slate-400 block mb-2">{card.label}</span>
+                      <p className="text-2xl font-bold font-mono" style={{ color: card.color }}>{card.value}</p>
+                      <span className="text-[10px] text-slate-500 mt-1 block">{card.sub}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Pending reviews banner */}
+              {pendingReviews.length > 0 && (
+                <div className="p-5 rounded-[24px] bg-[#FF9F1C]/8 border border-[#FF9F1C]/30 backdrop-blur-md">
+                  <div className="flex items-center gap-2 mb-3">
+                    <AlertCircle size={17} className="text-[#FF9F1C]" />
+                    <h2 className="text-[15px] font-bold text-white">Action needed — A student submitted their work</h2>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mb-4 ml-7">Review the work they submitted and give a star rating. This unlocks the verified credential for the student.</p>
+                  {pendingReviews.slice(0, 1).map(sub => (
+                    <div key={sub.id} className="p-4 rounded-[20px] bg-[#050A18]/80 border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#00C49F]">Student: {sub.studentName} · {sub.studentCollege}</p>
+                        <p className="text-sm font-bold text-white mt-0.5">{sub.projectTitle}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Submitted {sub.submittedAt}</p>
+                        <a href={sub.workLink} target="_blank" rel="noopener noreferrer"
+                          className="text-xs text-[#0052FF] hover:underline mt-1 inline-flex items-center gap-1">
+                          View their work <ExternalLink size={11} />
+                        </a>
+                      </div>
+                      <Button variant="gold" size="sm" onClick={() => { setShowRateModal(sub); setActiveTab('review'); }} icon={<Star size={14} />}>
+                        Rate Their Work
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── TAB: MY PROJECTS ──────────────────────────────────────────────── */}
+          {activeTab === 'projects' && (
+            <div className="space-y-6 animate-fade-in">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-[17px] font-bold text-white mb-1">Projects You Have Posted</h2>
+                  <p className="text-[11px] text-slate-400">Students can see and apply to these. You can post as many as you need.</p>
+                </div>
+                <Button size="sm" onClick={() => setShowPostModal(true)} icon={<Plus size={14} />}>Post New</Button>
+              </div>
+
+              {projects.length === 0 ? (
+                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                  <Briefcase size={40} className="text-slate-600 mx-auto mb-3" />
+                  <p className="text-white font-bold">No projects posted yet</p>
+                  <p className="text-slate-400 text-xs mt-1 mb-4">Post your first project to start receiving student applications.</p>
+                  <Button size="sm" onClick={() => setShowPostModal(true)} icon={<Plus size={14} />}>Post a Project</Button>
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-5">
+                  {projects.map(proj => (
+                    <Card key={proj.id} className="p-6 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-3">
+                          <TrackTag name={proj.track.name} />
+                          <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/20 px-2.5 py-1 rounded-full">
+                            🟢 Open for applications
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-white mb-2">{proj.title}</h3>
+                        <p className="text-xs text-slate-400 leading-relaxed mb-4">{proj.description}</p>
+                        <div className="flex flex-wrap gap-1.5 mb-4">
+                          {proj.skills_required.map(s => (
+                            <span key={s} className="text-[11px] px-2.5 py-1 rounded-full bg-[#0E1626] text-slate-300 border border-white/10">{s}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-white/10">
+                        <span className="flex items-center gap-1"><Calendar size={12} className="text-[#FF9F1C]" /> Deadline: {proj.deadline}</span>
+                        <span className="text-white font-bold">{proj.applicantsCount} student{proj.applicantsCount !== 1 ? 's' : ''} applied</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── TAB: REVIEW WORK ──────────────────────────────────────────────── */}
+          {activeTab === 'review' && (
+            <div className="space-y-6 animate-fade-in">
+              <div>
+                <h2 className="text-[17px] font-bold text-white mb-1">Review Student Submissions</h2>
+                <p className="text-[11px] text-slate-400 mb-5">Students have submitted their finished work. Open it, review it, and give a star rating.</p>
+              </div>
+
+              {pendingReviews.length === 0 ? (
+                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                  <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
+                  <p className="text-white font-bold">All submissions reviewed!</p>
+                  <p className="text-slate-400 text-xs mt-1">No student work is waiting for your feedback right now.</p>
+                </div>
+              ) : (
+                pendingReviews.map(sub => (
+                  <div key={sub.id} className="p-6 rounded-3xl bg-[#0E1626] border border-[#FF9F1C]/30 space-y-4">
+                    <div>
+                      <p className="text-[10px] font-bold text-[#FF9F1C] uppercase tracking-wider mb-1">⚡ Needs your review</p>
+                      <h3 className="text-base font-bold text-white">{sub.projectTitle}</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">Submitted by {sub.studentName} · {sub.studentCollege} · {sub.submittedAt}</p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[#070C18] border border-white/8 text-xs text-slate-300">
+                      <p className="font-bold text-slate-200 mb-1">Steps to review:</p>
+                      <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                        <li>Click "Open Work" to see what the student built</li>
+                        <li>Check if it meets what you asked for</li>
+                        <li>Give a 1–5 star rating</li>
+                      </ol>
+                    </div>
+                    <a href={sub.workLink} target="_blank" rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-2 p-3 rounded-2xl border border-[#0052FF]/30 bg-[#0052FF]/10 text-[#0052FF] text-xs font-bold hover:bg-[#0052FF]/20 transition-all">
+                      <ExternalLink size={14} /> Open Submitted Work
+                    </a>
+                    {/* Star Rating Picker */}
+                    <div>
+                      <p className="text-xs font-bold text-white mb-2">Give a rating:</p>
+                      <div className="flex gap-2 mb-4">
+                        {[1, 2, 3, 4, 5].map(n => (
+                          <button
+                            key={n}
+                            onClick={() => setRateVal(n)}
+                            className={`text-2xl transition-all cursor-pointer ${n <= rateVal ? 'text-[#FF9F1C]' : 'text-slate-600'}`}
+                          >★</button>
+                        ))}
+                        <span className="text-sm text-white ml-2 font-bold self-center">{rateVal}/5</span>
+                      </div>
+                      <Button variant="gold" className="w-full" onClick={() => handleRateSubmission(sub.id)} icon={<Star size={15} />}>
+                        Submit {rateVal}★ Rating
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {/* Already reviewed */}
+              {submissions.filter(s => s.rated).length > 0 && (
+                <div>
+                  <h3 className="text-sm font-bold text-slate-400 mb-3">Already reviewed</h3>
+                  {submissions.filter(s => s.rated).map(sub => (
+                    <div key={sub.id} className="p-4 rounded-2xl bg-[#0E1626] border border-[#00C49F]/20 flex items-center justify-between mb-2">
+                      <div>
+                        <p className="text-sm font-bold text-white">{sub.studentName}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">{sub.projectTitle}</p>
+                      </div>
+                      <span className="text-sm font-bold text-[#FF9F1C]">{sub.rating}⭐ Given</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── TAB: VERIFIED TALENT ──────────────────────────────────────────── */}
+          {activeTab === 'talent' && (
+            <div className="space-y-6 animate-fade-in">
+              <div>
+                <h2 className="text-[17px] font-bold text-white mb-1">Verified Student Talent</h2>
+                <p className="text-[11px] text-slate-400 mb-5">These students completed work for your company and got endorsed by their industry mentor. Their credentials are now permanently verified.</p>
+              </div>
+              {endorsed.map(e => (
+                <div key={e.id} className="p-5 rounded-3xl bg-[#0E1626] border border-[#00C49F]/20">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-white">{e.studentName}</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">Project: {e.projectTitle}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Endorsed by: {e.mentor}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Completed: {e.date}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className="text-lg font-bold text-[#FF9F1C]">{e.rating}⭐</span>
+                      <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 px-2.5 py-1 rounded-full border border-[#00C49F]/30">✓ Dual-Verified</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {submissions.filter(s => s.rated).map(s => (
+                <div key={s.id} className="p-5 rounded-3xl bg-[#0E1626] border border-[#00C49F]/20">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-white">{s.studentName}</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">Project: {s.projectTitle}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Submitted {s.submittedAt} · Awaiting mentor endorsement</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className="text-lg font-bold text-[#FF9F1C]">{s.rating}⭐</span>
+                      <span className="text-[10px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-2.5 py-1 rounded-full border border-[#FF9F1C]/30">Mentor signing...</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── TAB: COMPANY PROFILE ─────────────────────────────────────────── */}
+          {activeTab === 'profile' && (
+            <div className="space-y-6 animate-fade-in">
+              <h2 className="text-[17px] font-bold text-white mb-1">Your Company Profile</h2>
+              <p className="text-[11px] text-slate-400 mb-5">This is what students see when they browse your projects.</p>
+              <div className="p-6 rounded-3xl bg-[#0E1626] border border-white/10 space-y-5">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-[#FF9F1C]/20 border border-[#FF9F1C]/30 flex items-center justify-center">
+                    <Building2 size={28} className="text-[#FF9F1C]" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-white">{profile?.company_name || 'Nova Labs'}</h3>
+                    <p className="text-sm text-slate-400">{profile?.industry || 'Enterprise SaaS'} · {profile?.location || 'Chennai, India'}</p>
+                    <span className="inline-block mt-2 text-[11px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 border border-[#FF9F1C]/30 px-3 py-1 rounded-full">✓ Verified Company</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  {[
+                    { label: 'Projects Posted', value: projects.length },
+                    { label: 'Total Applicants', value: projects.reduce((a, p) => a + p.applicantsCount, 0) },
+                    { label: 'Talent Verified', value: endorsed.length },
+                    { label: 'Contact Email', value: user?.email || 'ravi@novalabs.in' },
+                  ].map(item => (
+                    <div key={item.label} className="p-3 rounded-2xl bg-[#070C18] border border-white/8">
+                      <p className="text-slate-500 mb-0.5">{item.label}</p>
+                      <p className="font-bold text-white">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+        </main>
+      </div>
+
+      {/* ── POST PROJECT MODAL ──────────────────────────────────────────────── */}
+      {showPostModal && (
+        <Modal title="Post a New Project" onClose={() => setShowPostModal(false)}>
+          <form onSubmit={handlePostProject} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">What do you need done? *</label>
+              <input type="text" required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
+                placeholder="e.g. Build a landing page for our product" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Which category does this fall under? *</label>
+              <select value={form.track} onChange={e => setForm({ ...form, track: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]">
+                {TRACKS.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Describe the work (what you want, what tools to use) *</label>
+              <textarea rows={3} required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C] resize-none"
+                placeholder="Describe what the student should build or deliver..." />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Skills needed (comma-separated)</label>
+              <input type="text" value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
+                placeholder="e.g. React, Figma, Python" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Deadline (when do you need it by?)</label>
+              <input type="date" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]" />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button type="button" variant="ghost" className="flex-1" onClick={() => setShowPostModal(false)}>Cancel</Button>
+              <Button type="submit" className="flex-1" icon={<Plus size={14} />}>Publish Project</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      <BottomTabBar />
+    </div>
+  );
+}

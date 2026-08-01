@@ -1,0 +1,25 @@
+name: Keep Supabase Free-Tier Alive
+
+on:
+  schedule:
+    # Ping every 5 days at 08:00 UTC
+    - cron: '0 8 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          curl -f -s \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/tracks?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -o /dev/null
+          echo "✅ Supabase keep-alive ping successful"
+
+      - name: Ping Backend (Koyeb)
+        run: |
+          curl -f -s "${{ secrets.BACKEND_URL }}/health" -o /dev/null || true
+          echo "✅ Backend health ping done"

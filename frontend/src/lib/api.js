@@ -1,0 +1,32 @@
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+
+function getToken() {
+  return localStorage.getItem('tc_access_token');
+}
+
+async function request(path, options = {}) {
+  const token = getToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
+  const response = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || `HTTP ${response.status}`);
+  }
+  return data;
+}
+
+export const api = {
+  get:    (path, opts)        => request(path, { ...opts, method: 'GET' }),
+  post:   (path, body, opts)  => request(path, { ...opts, method: 'POST',  body: JSON.stringify(body) }),
+  put:    (path, body, opts)  => request(path, { ...opts, method: 'PUT',   body: JSON.stringify(body) }),
+  delete: (path, opts)        => request(path, { ...opts, method: 'DELETE' }),
+};

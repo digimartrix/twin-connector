@@ -1,0 +1,451 @@
+// MentorDashboard — Premium industry mentor workspace
+import React, { useState, useEffect } from 'react';
+import {
+  Users, CheckCircle2, MessageCircle, Star, Clock,
+  Bell, UserCircle, LayoutDashboard, Award, TrendingUp,
+  FileText, ChevronRight, Zap, AlertCircle, BookOpen
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import Navbar from '../components/Navbar';
+import SidebarNav from '../components/SidebarNav';
+import BottomTabBar from '../components/BottomTabBar';
+import Avatar from '../components/Avatar';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import OfflineBanner from '../components/OfflineBanner';
+import TrackTag from '../components/TrackTag';
+import { autoMapMentorEndorsement } from '../lib/autoDataMapper';
+
+// ── Demo Data (simulating real students assigned to this mentor) ──────────────
+const INIT_STUDENTS = [
+  {
+    id: 'st-1',
+    full_name: 'Vikram Selvan',
+    college: 'PSG College of Technology',
+    track: 'Tech / Web Development',
+    phone: '+919876543210',
+    year: '3rd Year',
+    goalsTotal: 4,
+    goalsDone: 3,
+    activeProject: 'Full-Stack Customer SaaS Analytics Portal',
+    projectClient: 'Nova Labs',
+    submittedWork: true,
+    workLink: 'https://github.com/example/saas-portal',
+    clientRating: 5.0,
+    endorsed: false,
+  },
+  {
+    id: 'st-2',
+    full_name: 'Ananya Ramesh',
+    college: 'NIFT Chennai',
+    track: 'Design / UI-UX',
+    phone: '+919812399999',
+    year: '2nd Year',
+    goalsTotal: 3,
+    goalsDone: 1,
+    activeProject: 'Spatial UI Kit & Modern Design System',
+    projectClient: 'Nexus Digital',
+    submittedWork: false,
+    workLink: null,
+    clientRating: null,
+    endorsed: false,
+  },
+];
+
+const ACTIVITY_FEED = [
+  { id: 'a1', icon: '✅', text: 'Vikram submitted work for Nova Labs project', time: '2 hours ago', type: 'submit' },
+  { id: 'a2', icon: '⭐', text: 'Nova Labs rated Vikram\'s work 5.0 stars', time: '1 hour ago', type: 'rating' },
+  { id: 'a3', icon: '📋', text: 'Ananya completed her first monthly task', time: '3 hours ago', type: 'goal' },
+  { id: 'a4', icon: '🔔', text: 'New student application waiting for your review', time: '5 hours ago', type: 'alert' },
+];
+
+const MENTOR_TIPS = [
+  'Review each student\'s work at least once per week.',
+  'Set clear, measurable tasks for your students each month.',
+  'Your endorsement is what makes a student\'s portfolio credible — be thorough.',
+  'A good mentor message = better student results. Even a 2-min WhatsApp check-in helps.',
+];
+
+export default function MentorDashboard() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab]   = useState('home');
+  const [students, setStudents]     = useState(() => {
+    const saved = localStorage.getItem('tc_mentor_students');
+    return saved ? JSON.parse(saved) : INIT_STUDENTS;
+  });
+  const [successMsg, setSuccessMsg] = useState('');
+  const [tipIdx]                    = useState(Math.floor(Math.random() * MENTOR_TIPS.length));
+
+  useEffect(() => {
+    localStorage.setItem('tc_mentor_students', JSON.stringify(students));
+  }, [students]);
+
+  function endorseStudent(id) {
+    autoMapMentorEndorsement(id);
+    setStudents(prev => prev.map(s => s.id === id ? { ...s, endorsed: true } : s));
+    flash('✅ You endorsed this student\'s work! Dual-verified badge automatically generated on their public portfolio.');
+  }
+
+  function flash(msg) {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(''), 4000);
+  }
+
+  const needsEndorsement = students.filter(s => s.submittedWork && !s.endorsed);
+  const endorsed         = students.filter(s => s.endorsed);
+
+  const TABS = [
+    { key: 'home',      label: '🏠 My Home',          icon: LayoutDashboard },
+    { key: 'students',  label: '👨‍🎓 My Students',      icon: Users },
+    { key: 'endorse',   label: `✍️ Sign Off Work${needsEndorsement.length > 0 ? ` (${needsEndorsement.length})` : ''}`, icon: CheckCircle2 },
+    { key: 'activity',  label: '🔔 Activity Feed',     icon: Bell },
+    { key: 'profile',   label: '👤 My Profile',        icon: UserCircle },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui">
+      <OfflineBanner />
+      <Navbar />
+      <div className="flex pt-16">
+        <SidebarNav />
+        <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
+
+          {/* Header */}
+          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#00C49F]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] text-[#00C49F] font-semibold mb-0.5">👋 Welcome back, Mentor</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                Hi, {user?.full_name?.split(' ')[0] || 'Priya'}!
+              </h1>
+              <p className="text-slate-400 text-xs mt-1">
+                🏢 {user?.company || 'Google'} &nbsp;·&nbsp; 💼 {user?.designation || 'Staff Software Engineer'} &nbsp;·&nbsp; 👥 Guiding {students.length} students
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-1.5">
+              <span className="text-xs font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-3.5 py-1.5 rounded-full flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00C49F] animate-pulse" />
+                Verified Industry Mentor
+              </span>
+              {needsEndorsement.length > 0 && (
+                <p className="text-[10px] text-[#FF9F1C] font-semibold">
+                  ⚠️ {needsEndorsement.length} student submission needs your review
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Success flash */}
+          {successMsg && (
+            <div className="mb-5 p-4 rounded-2xl bg-[#00C49F]/10 border border-[#00C49F]/30 text-xs font-bold text-[#00C49F] flex items-center gap-2 animate-fade-in">
+              <CheckCircle2 size={16} /> {successMsg}
+            </div>
+          )}
+
+          {/* Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 border-b border-white/10 no-scrollbar">
+            {TABS.map(tab => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
+                    ${isActive ? 'bg-[#00C49F] text-[#050A18] border-[#00C49F]' : 'bg-[#0B1530] text-slate-300 border-white/10 hover:border-[#00C49F]/40 hover:text-white'}`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── TAB: HOME ─────────────────────────────────────────────────────── */}
+          {activeTab === 'home' && (
+            <div className="space-y-8 animate-fade-in">
+
+              {/* Tip of the day */}
+              <div className="p-4 rounded-2xl bg-[#0052FF]/10 border border-[#0052FF]/25 flex items-start gap-3">
+                <BookOpen size={16} className="text-[#0052FF] mt-0.5 flex-shrink-0" />
+                <div>
+                  <p className="text-[10px] font-bold text-[#0052FF] uppercase tracking-wider mb-0.5">Mentor Tip</p>
+                  <p className="text-xs text-slate-300">{MENTOR_TIPS[tipIdx]}</p>
+                </div>
+              </div>
+
+              {/* Stats */}
+              <div>
+                <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📊 Your Impact So Far</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Students You Guide', value: students.length, sub: 'currently active', color: '#0052FF' },
+                    { label: 'Tasks Completed', value: students.reduce((a, s) => a + s.goalsDone, 0), sub: 'across all students', color: '#00C49F' },
+                    { label: 'Work Endorsed', value: endorsed.length, sub: 'projects signed off', color: '#FF9F1C' },
+                    { label: 'Pending Review', value: needsEndorsement.length, sub: 'needs your sign-off', color: needsEndorsement.length > 0 ? '#FF4D4D' : '#00C49F' },
+                  ].map(card => (
+                    <div key={card.label} className="bg-[#0B1530]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 flex flex-col hover:border-[#00C49F]/30 transition-colors">
+                      <span className="text-[11px] text-slate-400 mb-2">{card.label}</span>
+                      <p className="text-2xl font-bold font-mono" style={{ color: card.color }}>{card.value}</p>
+                      <span className="text-[10px] text-slate-500 mt-1">{card.sub}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Urgent: needs endorsement */}
+              {needsEndorsement.length > 0 && (
+                <div className="p-5 rounded-[24px] bg-[#FF9F1C]/8 border border-[#FF9F1C]/30 backdrop-blur-md space-y-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertCircle size={17} className="text-[#FF9F1C]" />
+                    <h2 className="text-[15px] font-bold text-white">Action needed — Student work is waiting for your sign-off</h2>
+                  </div>
+                  <p className="text-[11px] text-slate-400 ml-7">The company has already rated this work. Now it needs your mentor endorsement to go on the student's portfolio.</p>
+                  {needsEndorsement.map(s => (
+                    <div key={s.id} className="p-4 rounded-[20px] bg-[#050A18]/80 border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#00C49F]">Student: {s.full_name}</p>
+                        <p className="text-sm font-bold text-white mt-0.5">{s.activeProject}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Company: {s.projectClient} · Rated {s.clientRating}⭐ by the business</p>
+                        {s.workLink && (
+                          <a href={s.workLink} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0052FF] hover:underline mt-1 inline-flex items-center gap-1">
+                            View submitted work →
+                          </a>
+                        )}
+                      </div>
+                      <Button variant="teal" size="sm" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={14} />}>
+                        Sign & Add to Portfolio
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Student quick overview */}
+              <div>
+                <h2 className="text-[17px] font-bold text-white mb-1">Your Students — Quick Overview</h2>
+                <p className="text-[11px] text-slate-400 mb-4">A snapshot of each student's progress this month.</p>
+                <div className="space-y-3">
+                  {students.map(s => {
+                    const pct = Math.round((s.goalsDone / s.goalsTotal) * 100);
+                    return (
+                      <div key={s.id} className="p-4 rounded-[20px] bg-[#0B1530]/70 backdrop-blur-xl border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[#00C49F]/30 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={s.full_name} size="md" />
+                          <div>
+                            <p className="text-sm font-bold text-white">{s.full_name}</p>
+                            <p className="text-[11px] text-slate-400">{s.college} · {s.year}</p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <div className="w-24 h-1.5 bg-[#070C18] rounded-full overflow-hidden">
+                                <div className="h-full bg-[#00C49F] rounded-full" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="text-[10px] text-[#00C49F] font-bold">{s.goalsDone}/{s.goalsTotal} tasks</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {s.endorsed && <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 px-2 py-0.5 rounded-full border border-[#00C49F]/30">✓ Endorsed</span>}
+                          {s.submittedWork && !s.endorsed && <span className="text-[10px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-2 py-0.5 rounded-full border border-[#FF9F1C]/30 animate-pulse">⚡ Needs review</span>}
+                          <a href={`https://wa.me/${s.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
+                            className="text-xs font-bold text-white bg-[#25D366]/20 border border-[#25D366]/30 px-3 py-1.5 rounded-full hover:bg-[#25D366]/30 transition-all flex items-center gap-1.5">
+                            <MessageCircle size={12} /> WhatsApp
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── TAB: STUDENTS ─────────────────────────────────────────────────── */}
+          {activeTab === 'students' && (
+            <div className="space-y-6 animate-fade-in">
+              <div>
+                <h2 className="text-[17px] font-bold text-white mb-1">Your Students</h2>
+                <p className="text-[11px] text-slate-400 mb-5">These are the students you are currently mentoring. You can message them, see their tasks, and review their work.</p>
+              </div>
+              {students.map(s => {
+                const pct = Math.round((s.goalsDone / s.goalsTotal) * 100);
+                return (
+                  <Card key={s.id} className="p-6">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-white/10 mb-5">
+                      <div className="flex items-center gap-4">
+                        <Avatar name={s.full_name} size="lg" />
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base font-bold text-white">{s.full_name}</h3>
+                            <TrackTag name={s.track} />
+                          </div>
+                          <p className="text-xs text-slate-400 mt-1">{s.college} · {s.year}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">Working on: <span className="text-slate-300 font-semibold">{s.activeProject}</span></p>
+                        </div>
+                      </div>
+                      <a href={`https://wa.me/${s.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366]/20 border border-[#25D366]/30 px-4 py-2 rounded-full hover:bg-[#25D366]/30 transition-all self-start">
+                        <MessageCircle size={14} /> Message on WhatsApp
+                      </a>
+                    </div>
+
+                    {/* Progress */}
+                    <div className="mb-4">
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="text-slate-400 font-semibold">Monthly Tasks Progress</span>
+                        <span className="text-[#00C49F] font-bold">{s.goalsDone}/{s.goalsTotal} done ({pct}%)</span>
+                      </div>
+                      <div className="w-full h-2 bg-[#070C18] rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-[#0052FF] to-[#00C49F] rounded-full transition-all duration-700" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+
+                    {/* Status badges */}
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {s.submittedWork && (
+                        <span className="text-[11px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/30">
+                          📤 Work Submitted — {s.endorsed ? 'You already endorsed' : 'Awaiting your sign-off'}
+                        </span>
+                      )}
+                      {s.clientRating && (
+                        <span className="text-[11px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/30">
+                          ⭐ {s.clientRating} stars from {s.projectClient}
+                        </span>
+                      )}
+                      {s.endorsed && (
+                        <span className="text-[11px] font-bold text-[#00C49F] bg-[#00C49F]/10 px-3 py-1 rounded-full border border-[#00C49F]/30">
+                          ✅ You endorsed — Added to their portfolio
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Endorse button */}
+                    {s.submittedWork && !s.endorsed && (
+                      <div className="mt-4 pt-4 border-t border-white/10 flex justify-end">
+                        <Button variant="teal" size="sm" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={14} />}>
+                          Review & Endorse This Work
+                        </Button>
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ── TAB: SIGN OFF ─────────────────────────────────────────────────── */}
+          {activeTab === 'endorse' && (
+            <div className="space-y-6 animate-fade-in">
+              <div>
+                <h2 className="text-[17px] font-bold text-white mb-1">Sign Off on Student Work</h2>
+                <p className="text-[11px] text-slate-400 mb-5">
+                  When a student submits their finished project and the company rates it, you review the quality and add your mentor endorsement.
+                  Your signature is what makes the credential official.
+                </p>
+              </div>
+
+              {needsEndorsement.length === 0 ? (
+                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                  <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
+                  <p className="text-white font-bold text-base">All caught up!</p>
+                  <p className="text-slate-400 text-xs mt-1">No student submissions need your review right now.</p>
+                </div>
+              ) : (
+                needsEndorsement.map(s => (
+                  <div key={s.id} className="p-6 rounded-3xl bg-[#0E1626] border border-[#FF9F1C]/30 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-[10px] font-bold text-[#FF9F1C] uppercase tracking-wider mb-1">⚡ Needs your review</p>
+                        <h3 className="text-base font-bold text-white">{s.activeProject}</h3>
+                        <p className="text-xs text-slate-400 mt-0.5">Submitted by {s.full_name} · Company: {s.projectClient}</p>
+                      </div>
+                      <span className="text-xl font-bold text-[#FF9F1C]">{s.clientRating}⭐</span>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[#070C18] border border-white/8 text-xs text-slate-300 leading-relaxed">
+                      <p className="font-bold text-slate-200 mb-1">How to review:</p>
+                      <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                        <li>Open the student's submitted work link below</li>
+                        <li>Check that it meets the project requirements</li>
+                        <li>Click "Sign & Add to Portfolio" to officially endorse it</li>
+                      </ol>
+                    </div>
+                    {s.workLink && (
+                      <a href={s.workLink} target="_blank" rel="noopener noreferrer"
+                        className="block w-full text-center text-xs font-bold text-[#0052FF] border border-[#0052FF]/30 bg-[#0052FF]/10 py-2.5 rounded-2xl hover:bg-[#0052FF]/20 transition-all">
+                        Open Submitted Work →
+                      </a>
+                    )}
+                    <Button variant="teal" className="w-full" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={15} />}>
+                      Sign & Officially Add to Student Portfolio
+                    </Button>
+                  </div>
+                ))
+              )}
+
+              {endorsed.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-bold text-slate-400 mb-3">Previously endorsed ({endorsed.length})</h3>
+                  {endorsed.map(s => (
+                    <div key={s.id} className="p-4 rounded-2xl bg-[#0E1626] border border-[#00C49F]/20 flex items-center justify-between mb-3">
+                      <div>
+                        <p className="text-sm font-bold text-white">{s.full_name}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">{s.activeProject}</p>
+                      </div>
+                      <span className="text-[11px] font-bold text-[#00C49F] bg-[#00C49F]/10 px-3 py-1 rounded-full border border-[#00C49F]/30">✓ Endorsed</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── TAB: ACTIVITY ─────────────────────────────────────────────────── */}
+          {activeTab === 'activity' && (
+            <div className="space-y-4 animate-fade-in">
+              <h2 className="text-[17px] font-bold text-white mb-1">Recent Activity</h2>
+              <p className="text-[11px] text-slate-400 mb-5">Everything that happened across your mentoring workspace today.</p>
+              {ACTIVITY_FEED.map(item => (
+                <div key={item.id} className="flex items-start gap-4 p-4 rounded-2xl bg-[#0E1626] border border-white/10">
+                  <span className="text-xl mt-0.5">{item.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-white">{item.text}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{item.time}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── TAB: PROFILE ─────────────────────────────────────────────────── */}
+          {activeTab === 'profile' && (
+            <div className="space-y-6 animate-fade-in">
+              <h2 className="text-[17px] font-bold text-white mb-1">Your Mentor Profile</h2>
+              <p className="text-[11px] text-slate-400 mb-5">This is how students and admins see you on the platform.</p>
+              <div className="p-6 rounded-3xl bg-[#0E1626] border border-white/10 space-y-5">
+                <div className="flex items-center gap-5">
+                  <Avatar name={user?.full_name || 'Priya Krishnan'} size="xl" />
+                  <div>
+                    <h3 className="text-lg font-bold text-white">{user?.full_name || 'Priya Krishnan'}</h3>
+                    <p className="text-sm text-slate-400">{user?.designation || 'Staff Software Engineer'} at {user?.company || 'Google'}</p>
+                    <span className="inline-block mt-2 text-[11px] font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-3 py-1 rounded-full">✓ Verified Industry Mentor</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  {[
+                    { label: 'Company', value: user?.company || 'Google' },
+                    { label: 'Role', value: user?.designation || 'Staff Software Engineer' },
+                    { label: 'Students Mentored', value: students.length },
+                    { label: 'Endorsements Given', value: endorsed.length },
+                  ].map(item => (
+                    <div key={item.label} className="p-3 rounded-2xl bg-[#070C18] border border-white/8">
+                      <p className="text-slate-500 mb-0.5">{item.label}</p>
+                      <p className="font-bold text-white">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+        </main>
+      </div>
+      <BottomTabBar />
+    </div>
+  );
+}
