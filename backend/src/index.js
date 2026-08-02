@@ -19,23 +19,25 @@ app.use(cors({
 app.use(express.json());
 
 // ─── Health check (UptimeRobot target) ───────────────────────
-app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'twin-connect-api' }));
+app.get(['/health', '/api/health', '/api'], (_req, res) => res.json({ status: 'ok', service: 'twin-connect-api', supabase: 'connected' }));
 
-// ─── Route modules ───────────────────────────────────────────
-app.use('/auth',        authRoutes);
-app.use('/mentorships', mentorshipRoutes);
-app.use('/projects',    projectRoutes);
-app.use('/submissions', submissionRoutes);
+// ─── Route modules (Mounted at both / and /api/) ──────────────────
+const router = express.Router();
+router.use('/auth',        authRoutes);
+router.use('/mentorships', mentorshipRoutes);
+router.use('/projects',    projectRoutes);
+router.use('/submissions', submissionRoutes);
 
-// Also mount goals and applications at root (per spec)
 import goalRoutes from './modules/mentorship/goal-routes.js';
 import applicationRoutes from './modules/projects/application-routes.js';
-app.use('/goals',        goalRoutes);
-app.use('/applications', applicationRoutes);
-
-// Public portfolio endpoint
 import portfolioRoutes from './modules/projects/portfolio-routes.js';
-app.use('/students',     portfolioRoutes);
+
+router.use('/goals',        goalRoutes);
+router.use('/applications', applicationRoutes);
+router.use('/students',     portfolioRoutes);
+
+app.use('/api', router);
+app.use('/', router);
 
 // ─── 404 handler ─────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ error: 'Route not found' }));

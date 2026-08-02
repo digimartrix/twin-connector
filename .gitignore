@@ -25,3 +25,4 @@ yarn-debug.log*
 # IDE / Editor
 .vscode/
 .idea/
+.vercel
