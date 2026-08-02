@@ -110,22 +110,16 @@ export default function Landing() {
       {/* ── Header ────────────────────────────────── */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-[#070C18]/95 backdrop-blur-xl border-b border-white/10">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="relative p-1 rounded-2xl bg-gradient-to-tr from-[#3B82F6]/20 to-[#10B981]/20 border border-white/10 group-hover:border-[#10B981]/50 group-hover:shadow-[0_0_20px_rgba(16,185,129,0.35)] transition-all duration-300">
-              <img
-                src={logoImg}
-                alt="Twin Connect Emblem"
-                className="w-8 h-8 object-contain group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display font-extrabold text-[17px] tracking-tight leading-none text-white group-hover:text-[#10B981] transition-colors">
-                TWIN<span className="text-[#10B981]">CONNECT</span>
-              </span>
-              <span className="text-[9px] font-mono text-slate-400 tracking-wider mt-0.5">
-                DIGIMARTRIX · KRISHNAGIRI TN
-              </span>
-            </div>
+          <Link to="/" className="flex items-center gap-3.5 group">
+            <img
+              src={logoImg}
+              alt="Twin Connect"
+              className="w-10 h-10 rounded-full object-contain transition-transform duration-200 group-hover:scale-105"
+              style={{ filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.5))' }}
+            />
+            <span className="font-display font-black text-[20px] tracking-tight leading-none text-white">
+              TWIN<span className="text-[#10B981]">CONNECT</span>
+            </span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-[13.5px] font-medium text-slate-300">

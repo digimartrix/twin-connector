@@ -6,26 +6,25 @@
 }
 
 body {
-  background-color: #070A14;
+  background-color: #090D16;
   color: #F8FAFC;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
   letter-spacing: -0.01em;
 }
 
-/* ── World-Class Ambient Background Canvas ───────────────────────────────── */
+/* ── Industry-Standard Dark Background Canvas ────────────────────────────── */
 .bg-grid {
-  background-color: #070A14;
+  background-color: #090D16;
   background-image: 
-    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(59, 130, 246, 0.12), transparent),
-    radial-gradient(ellipse 60% 50% at 100% 30%, rgba(16, 185, 129, 0.06), transparent),
-    radial-gradient(ellipse 60% 50% at 0% 70%, rgba(139, 92, 246, 0.06), transparent);
+    radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.08), transparent 50%),
+    radial-gradient(circle at 100% 50%, rgba(16, 185, 129, 0.04), transparent 40%);
   background-attachment: fixed;
 }
 
-/* ── Glass Panel Utilities ────────────────────────────────────────────────── */
+/* ── Industry Glass Panel & Card Utilities ───────────────────────────────── */
 .glass-panel {
-  background: rgba(13, 18, 34, 0.75);
+  background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -33,19 +32,19 @@ body {
 }
 
 .glass-card {
-  background: rgba(15, 22, 41, 0.7);
+  background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 18px;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 16px;
+  transition: all 0.2s ease-out;
 }
 
 .glass-card:hover {
-  border-color: rgba(59, 130, 246, 0.35);
-  background: rgba(18, 27, 51, 0.85);
-  box-shadow: 0 12px 36px -8px rgba(0, 0, 0, 0.5), 0 0 24px -4px rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.3);
+  background: rgba(15, 23, 42, 0.8);
   transform: translateY(-2px);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
 }
 
 /* Smooth custom scrollbar */
@@ -54,31 +53,12 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #070A14;
+  background: #090D16;
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(59, 130, 246, 0.5);
-}
-
-/* Animations */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Hide scrollbars for pill bars */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+  background: rgba(255, 255, 255, 0.25);
 }
