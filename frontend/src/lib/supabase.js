@@ -1,13 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl  = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnon = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl  = import.meta.env.VITE_SUPABASE_URL || 'https://lyqnydvtnzpjwxwnbxit.supabase.co';
+const supabaseAnon = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx5cW55ZHZ0bnpwand4d25ieGl0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2Nzk0NzUsImV4cCI6MjEwMTI1NTQ3NX0.Y9Bl7gqMbp0mC1x5_XXvvPplnFnIQUk4nAauIXuuLcU';
 
-if (!supabaseUrl || !supabaseAnon) {
-  console.warn('Supabase env vars missing — using demo mode. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
-}
-
-export const supabase = createClient(
-  supabaseUrl  || 'https://placeholder.supabase.co',
-  supabaseAnon || 'placeholder-anon-key'
-);
+export const supabase = createClient(supabaseUrl, supabaseAnon, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});

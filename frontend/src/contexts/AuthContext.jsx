@@ -160,7 +160,12 @@ export function AuthProvider({ children }) {
 
   function updateProfile(updatedFields) {
     const newProf = { ...profile, ...updatedFields };
-    const newUser = { ...user, full_name: updatedFields.full_name || user.full_name, phone: updatedFields.phone || user.phone };
+    const newUser = {
+      ...user,
+      full_name: updatedFields.full_name || user?.full_name,
+      phone: updatedFields.phone || user?.phone,
+      avatar_url: updatedFields.avatar_url !== undefined ? updatedFields.avatar_url : (profile?.avatar_url || user?.avatar_url)
+    };
 
     setUser(newUser);
     setProfile(newProf);

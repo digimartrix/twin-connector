@@ -1,5 +1,6 @@
-// Avatar — Dark theme avatar with glowing border
+// Avatar — Enterprise avatar component with custom image upload support & initials fallback
 import React from 'react';
+import { useAuth } from '../contexts/AuthContext';
 
 function getInitials(name = '') {
   return name
@@ -18,27 +19,31 @@ const sizes = {
 };
 
 export default function Avatar({ name = '', src, size = 'md', className = '' }) {
-  if (src) {
+  const { user, profile } = useAuth() || {};
+  const activeSrc = src || profile?.avatar_url || user?.avatar_url;
+  const displayName = name || profile?.full_name || user?.full_name || 'User';
+
+  if (activeSrc) {
     return (
       <img
-        src={src}
-        alt={name}
-        className={`rounded-full object-cover border border-white/20 shadow-md ${sizes[size]} ${className}`}
+        src={activeSrc}
+        alt={displayName}
+        className={`rounded-full object-cover border border-[#10B981]/40 shadow-lg ${sizes[size]} ${className}`}
       />
     );
   }
 
   return (
     <div
-      aria-label={name}
+      aria-label={displayName}
       className={`
         rounded-full flex items-center justify-center font-ui font-semibold
-        bg-gradient-to-br from-[#1E293B] to-[#0F172A] text-[#F5A623]
-        border border-[#F5A623]/30 shadow-[0_0_12px_rgba(245,166,35,0.15)] select-none
+        bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#18233C] text-[#10B981]
+        border border-[#10B981]/30 shadow-[0_0_12px_rgba(16,185,129,0.2)] select-none
         ${sizes[size]} ${className}
       `}
     >
-      {getInitials(name) || '?'}
+      {getInitials(displayName) || '?'}
     </div>
   );
 }
