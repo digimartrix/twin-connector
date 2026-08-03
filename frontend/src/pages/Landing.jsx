@@ -144,13 +144,13 @@ export default function Landing() {
       <section className="pt-32 pb-20 px-6 border-b border-white/10">
         <div className="max-w-6xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-4 py-1.5 rounded-full">
+            <div className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-4 py-1.5 rounded-full">
               <Sparkles size={14} className="text-[#F59E0B]" />
               <span>CONNECTING STUDENTS. CREATING FUTURES.</span>
             </div>
 
             <h1 className="font-display font-bold text-white tracking-tight leading-[1.15]" style={{ fontSize: 'clamp(36px, 4.5vw, 54px)' }}>
-              Transform your degree into <span className="text-[#00C49F]">dual-verified</span> proof of applied skill.
+              Transform your degree into <span className="text-[#10B981]">dual-verified</span> proof of applied skill.
             </h1>
 
             <p className="text-[16.5px] text-slate-300 leading-relaxed max-w-xl">

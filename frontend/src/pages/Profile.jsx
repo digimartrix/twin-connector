@@ -223,46 +223,14 @@ export default function Profile() {
         <main className="flex-1 lg:ml-64 min-h-screen">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-28 lg:pb-10 space-y-5">
 
-            {/* ── Breadcrumb + Demo Switcher ── */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* ── Breadcrumb ── */}
+            <div>
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-200 transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors"
               >
                 <ArrowLeft size={13} /> Back to Dashboard
               </Link>
-
-              {/* Startup Summit Demo Control */}
-              <div
-                className="flex items-center gap-1 p-1 rounded-xl border border-white/10"
-                style={{ background: 'rgba(255,255,255,0.03)' }}
-              >
-                <span className="text-[10px] font-mono font-bold text-slate-500 px-2 uppercase tracking-widest hidden sm:block">
-                  Demo Role:
-                </span>
-                {['student', 'mentor', 'business'].map(r => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => loginAsRole(r)}
-                    className="text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer capitalize"
-                    style={role === r
-                      ? { background: ROLE_META[r].bg, color: ROLE_META[r].color, border: `1px solid ${ROLE_META[r].border}` }
-                      : { color: '#64748B', border: '1px solid transparent' }
-                    }
-                  >
-                    {r.charAt(0).toUpperCase() + r.slice(1)}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => { localStorage.removeItem('twin_user_session'); loginAsRole(role); showSaved(); }}
-                  className="text-slate-500 hover:text-slate-300 p-1.5 rounded-lg hover:bg-white/5 transition-all cursor-pointer"
-                  title="Reset demo data"
-                >
-                  <RotateCcw size={12} />
-                </button>
-              </div>
             </div>
 
             {/* ══ Profile Hero Card ══ */}

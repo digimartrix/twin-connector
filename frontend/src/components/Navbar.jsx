@@ -186,18 +186,18 @@ export default function Navbar({ notificationCount = 0 }) {
         </div>
       ) : (
         /* ── Guest buttons ── */
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <Link to="/auth?mode=login">
-            <span className="text-[13px] font-medium text-slate-400 hover:text-white px-3 py-2 transition-colors">
+            <span className="text-[13px] font-semibold text-slate-300 hover:text-white px-4 py-2 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] transition-all">
               Sign in
             </span>
           </Link>
           <Link to="/auth">
             <span
-              className="text-white text-[13px] font-bold px-4 py-2 rounded-xl transition-all hover:opacity-90 inline-block"
-              style={{ background: 'linear-gradient(135deg, #3B82F6, #1D4ED8)', boxShadow: '0 2px 14px rgba(59,130,246,0.3)' }}
+              className="text-white text-[13px] font-bold px-4.5 py-2 rounded-xl transition-all hover:brightness-110 active:scale-95 inline-block"
+              style={{ background: 'linear-gradient(135deg, #2563EB, #4F46E5)', boxShadow: '0 4px 16px rgba(37,99,235,0.35)' }}
             >
-              Get Started
+              Get Started →
             </span>
           </Link>
         </div>
