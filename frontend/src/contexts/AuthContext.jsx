@@ -3,61 +3,6 @@ import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext(null);
 
-// Role-tailored profile data models
-const ROLE_PROFILES = {
-  student: {
-    id: 'demo-student-id',
-    full_name: 'Vikram Selvan',
-    email: 'vikram@college.in',
-    phone: '+91 98765 43210',
-    role: 'student',
-    college_name: 'PSG College of Technology',
-    year_of_study: 3,
-    track: { name: 'Tech / Web Development', accent_hex: '#0052FF' },
-    bio: 'Full-stack web developer passionate about building scalable React applications and cloud backend services.',
-    skills: ['React', 'Node.js', 'TypeScript', 'Tailwind CSS', 'PostgreSQL', 'Git'],
-    github_url: 'https://github.com/vikram-selvan',
-    linkedin_url: 'https://linkedin.com/in/vikram-selvan',
-  },
-  mentor: {
-    id: 'demo-mentor-id',
-    full_name: 'Priya Krishnan',
-    email: 'priya@mentor.in',
-    phone: '+91 98765 12345',
-    role: 'mentor',
-    company: 'Google',
-    designation: 'Staff Software Engineer',
-    years_experience: 8,
-    expertise_domains: ['System Architecture', 'React & Web Performance', 'API Design', 'Career Mentorship'],
-    linkedin_url: 'https://linkedin.com/in/priya-krishnan-tech',
-    availability_hours: '4 hours / week',
-    verified: true,
-  },
-  business: {
-    id: 'demo-business-id',
-    full_name: 'Ravi Kumar',
-    email: 'ravi@novalabs.in',
-    phone: '+91 98123 45678',
-    role: 'business',
-    company_name: 'Nova Labs',
-    industry: 'SaaS & Enterprise AI Products',
-    company_size: '25-50 Employees',
-    website: 'https://novalabs.example.com',
-    gstin: '33AAAAA0000A1Z5',
-    hiring_focus: ['Full-Stack Engineers', 'UI/UX Designers', 'Data Analysts'],
-    verified: true,
-  },
-  admin: {
-    id: 'demo-admin-id',
-    full_name: 'System Admin',
-    email: 'admin@twinconnect.in',
-    phone: '+91 99999 00000',
-    role: 'admin',
-    department: 'Platform Operations & Quality Audit',
-    access_level: 'Super Admin',
-  },
-};
-
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [user, setUser]       = useState(null);
@@ -94,21 +39,80 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  function loginAsRole(arg) {
-    const r = (typeof arg === 'string' ? arg : arg?.role) || 'student';
-    const prof = ROLE_PROFILES[r] || ROLE_PROFILES.student;
-    const u = {
-      id: prof.id,
-      email: (typeof arg === 'object' && arg.email) ? arg.email : prof.email,
-      full_name: (typeof arg === 'object' && arg.name) ? arg.name : prof.full_name,
-      role: r,
-      phone: prof.phone,
-    };
-    setUser(u);
-    setProfile({ ...prof, full_name: u.full_name, email: u.email });
-    setSession({ user: u });
-    localStorage.setItem('twin_user_session', JSON.stringify({ user: u, profile: { ...prof, full_name: u.full_name, email: u.email } }));
-    setLoading(false);
+  async function loginAsRole(arg) {
+    let email = '';
+    let name  = '';
+    let r     = 'student';
+
+    if (typeof arg === 'string') {
+      r = arg;
+    } else if (arg && typeof arg === 'object') {
+      r     = arg.role || 'student';
+      email = arg.email || '';
+      name  = arg.name || arg.full_name || '';
+    }
+
+    if (!email) {
+      email = `${r}_user@twinconnect.in`;
+    }
+    if (!name) {
+      name = email.split('@')[0];
+    }
+
+    // Query Supabase for existing real user record
+    try {
+      const { data: dbUser } = await supabase
+        .from('users')
+        .select('*')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (dbUser) {
+        let dbProf = null;
+        if (dbUser.role === 'student') {
+          const { data: p } = await supabase.from('student_profiles').select('*').eq('user_id', dbUser.id).maybeSingle();
+          dbProf = p;
+        } else if (dbUser.role === 'mentor') {
+          const { data: p } = await supabase.from('mentor_profiles').select('*').eq('user_id', dbUser.id).maybeSingle();
+          dbProf = p;
+        } else if (dbUser.role === 'business') {
+          const { data: p } = await supabase.from('business_profiles').select('*').eq('user_id', dbUser.id).maybeSingle();
+          dbProf = p;
+        }
+
+        const realUser = {
+          id: dbUser.id,
+          email: dbUser.email,
+          full_name: dbUser.full_name || name,
+          role: dbUser.role || r,
+          phone: dbUser.phone || '',
+        };
+
+        const realProfile = dbProf || {
+          id: dbUser.id,
+          user_id: dbUser.id,
+          full_name: realUser.full_name,
+          email: realUser.email,
+          role: realUser.role,
+          college_name: 'University / Institution',
+          year_of_study: 3,
+          skills: [],
+          has_completed_onboarding: false,
+        };
+
+        setUser(realUser);
+        setProfile(realProfile);
+        setSession({ user: realUser });
+        localStorage.setItem('twin_user_session', JSON.stringify({ user: realUser, profile: realProfile }));
+        setLoading(false);
+        return realUser;
+      }
+    } catch (e) {
+      console.warn('Supabase DB user fetch note:', e);
+    }
+
+    // If user does not exist in Supabase, create real record
+    return registerAccount({ email, full_name: name, role: r });
   }
 
   async function registerAccount(customFields) {
