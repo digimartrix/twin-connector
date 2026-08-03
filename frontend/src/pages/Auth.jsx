@@ -1,53 +1,10 @@
-// Auth Page — Beautiful login & signup with 1-click demo access
+// Auth Page — Enterprise login & signup
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Button from '../components/Button';
 import { ArrowRight, ShieldCheck, UserCheck, Building2, GraduationCap, Eye, EyeOff } from 'lucide-react';
 import logoImg from '../assets/logo.png';
-
-const DEMO_ACCOUNTS = [
-  {
-    role: 'student',
-    email: 'vikram@college.in',
-    name: 'Vikram',
-    subtitle: 'Student Account',
-    icon: GraduationCap,
-    color: '#0052FF',
-    track: 'Tech / Web Development',
-    description: 'See the student journey — projects, tasks, portfolio',
-  },
-  {
-    role: 'mentor',
-    email: 'priya@mentor.in',
-    name: 'Priya',
-    subtitle: 'Mentor Account',
-    icon: UserCheck,
-    company: 'Google',
-    color: '#00C49F',
-    description: 'Guide students, sign off on their work',
-  },
-  {
-    role: 'business',
-    email: 'ravi@novalabs.in',
-    name: 'Nova Labs',
-    subtitle: 'Company Account',
-    icon: Building2,
-    company: 'Nova Labs',
-    color: '#FF9F1C',
-    description: 'Post projects, review student deliverables',
-  },
-  {
-    role: 'admin',
-    email: 'admin@twinconnect.in',
-    name: 'Admin',
-    subtitle: 'Platform Admin',
-    icon: ShieldCheck,
-    company: 'DigiMartrix',
-    color: '#8B5CF6',
-    description: 'Approve mentors, verify companies, manage platform',
-  },
-];
 
 const ROLE_OPTIONS = [
   { value: 'student',  label: '🎓 Student',  desc: 'I want to work on real projects' },
@@ -68,7 +25,6 @@ export default function Auth() {
   const [showPw,   setShowPw]   = useState(false);
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState('');
-  const [demoHover, setDemoHover] = useState(null);
 
   useEffect(() => {
     if (user) {
@@ -76,12 +32,6 @@ export default function Auth() {
       else navigate('/dashboard', { replace: true });
     }
   }, [user, navigate]);
-
-  function handleQuickLogin(acc) {
-    loginAsRole(acc);
-    if (acc.role === 'admin') navigate('/admin');
-    else navigate('/dashboard');
-  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -183,63 +133,24 @@ export default function Auth() {
               : 'Sign in to continue your journey on Twin Connect.'}
           </p>
 
-          {/* ── DEMO QUICK LOGIN ───────────────────────────────────────── */}
-          <div className="mb-8">
-            <p className="text-[11px] font-bold text-[#FF9F1C] uppercase tracking-wider mb-3">
-              ⚡ Try the platform instantly — pick a role
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {DEMO_ACCOUNTS.map(acc => {
-                const Icon = acc.icon;
-                const isHovered = demoHover === acc.role;
-                return (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    onClick={() => handleQuickLogin(acc)}
-                    onMouseEnter={() => setDemoHover(acc.role)}
-                    onMouseLeave={() => setDemoHover(null)}
-                    className="relative flex flex-col p-4 rounded-2xl bg-[#0E1626] border border-white/10 hover:border-white/30 transition-all text-left group cursor-pointer overflow-hidden"
-                    style={{ borderColor: isHovered ? acc.color + '60' : undefined }}
-                  >
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity" style={{ background: `radial-gradient(circle at top left, ${acc.color}08, transparent 70%)` }} />
-                    <div className="flex items-center gap-2 mb-1.5 relative z-10">
-                      <Icon size={15} style={{ color: acc.color }} />
-                      <span className="text-xs font-bold text-white">{acc.name}</span>
-                    </div>
-                    <span className="text-[10px] font-semibold relative z-10" style={{ color: acc.color }}>{acc.subtitle}</span>
-                    <p className="text-[10px] text-slate-500 mt-1 leading-tight relative z-10">{acc.description}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Divider */}
-          <div className="flex items-center gap-3 mb-6">
-            <div className="flex-1 h-px bg-white/10" />
-            <span className="text-[11px] text-slate-500 font-mono">or sign in / create account</span>
-            <div className="flex-1 h-px bg-white/10" />
-          </div>
-
           {/* ── FORM ──────────────────────────────────────────────────── */}
           <form onSubmit={handleSubmit} className="space-y-4">
 
             {/* Role picker (signup only) */}
             {mode === 'signup' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-2">I am joining as a...</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">I am joining as a...</label>
                 <div className="grid grid-cols-3 gap-2">
                   {ROLE_OPTIONS.map(r => (
                     <button
                       key={r.value}
                       type="button"
                       onClick={() => setRole(r.value)}
-                      className={`p-3 rounded-2xl text-left border transition-all cursor-pointer
-                        ${role === r.value ? 'border-[#00C49F] bg-[#00C49F]/10' : 'border-white/10 bg-[#070C18] hover:border-white/30'}`}
+                      className={`p-3 rounded-xl text-left border transition-all cursor-pointer
+                        ${role === r.value ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-white' : 'border-white/10 bg-[#090D16] text-slate-400 hover:border-white/30'}`}
                     >
                       <p className="text-xs font-bold text-white">{r.label}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">{r.desc}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{r.desc}</p>
                     </button>
                   ))}
                 </div>
