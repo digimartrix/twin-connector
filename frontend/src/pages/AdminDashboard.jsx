@@ -338,11 +338,11 @@ function MatchCard({ result, onApprove, onSkip }) {
         {expanded && (
           <div className="p-4 rounded-2xl bg-[#070C18] border border-white/8 space-y-3">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Score Breakdown — How the algorithm decided</p>
-            <ScoreBar label="Track Alignment"    weight="35%" score={breakdown.trackAlignment.score}    reason={breakdown.trackAlignment.reason}    color="#0052FF" />
-            <ScoreBar label="Skill Overlap"      weight="25%" score={breakdown.skillOverlap.score}      reason={breakdown.skillOverlap.reason}      color="#00C49F" />
-            <ScoreBar label="Mentor Availability" weight="20%" score={breakdown.mentorLoad.score}       reason={breakdown.mentorLoad.reason}        color="#8B5CF6" />
-            <ScoreBar label="Industry Prestige"  weight="10%" score={breakdown.industryPrestige.score}  reason={breakdown.industryPrestige.reason}  color="#FF9F1C" />
-            <ScoreBar label="Mentor Track Record" weight="10%" score={breakdown.successRate.score}      reason={breakdown.successRate.reason}       color="#00C49F" />
+            <ScoreBar label="Track Alignment"    weight="35%" score={breakdown.trackAlignment.score}    reason={breakdown.trackAlignment.reason}    color="#3B82F6" />
+            <ScoreBar label="Skill Overlap"      weight="25%" score={breakdown.skillOverlap.score}      reason={breakdown.skillOverlap.reason}      color="#10B981" />
+            <ScoreBar label="Mentor Availability" weight="20%" score={breakdown.mentorLoad.score}       reason={breakdown.mentorLoad.reason}        color="#3B82F6" />
+            <ScoreBar label="Industry Prestige"  weight="10%" score={breakdown.industryPrestige.score}  reason={breakdown.industryPrestige.reason}  color="#10B981" />
+            <ScoreBar label="Mentor Track Record" weight="10%" score={breakdown.successRate.score}      reason={breakdown.successRate.reason}       color="#10B981" />
 
             {/* All ranked mentors */}
             {allRanked.length > 1 && (

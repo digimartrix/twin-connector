@@ -141,9 +141,9 @@ export default function BusinessDashboard() {
         <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
 
           {/* Header */}
-          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#FF9F1C]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#3B82F6]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] text-[#FF9F1C] font-semibold mb-0.5">🏢 Company Account</p>
+              <p className="text-[11px] text-[#3B82F6] font-semibold mb-0.5">🏢 Company Account</p>
               <h1 className="text-2xl sm:text-3xl font-bold text-white">
                 Hi, {profile?.company_name || user?.full_name?.split(' ')[0] || 'Nova Labs'}!
               </h1>
@@ -151,13 +151,13 @@ export default function BusinessDashboard() {
                 Post real projects → Students apply → Get verified work back, for free (or low-cost).
               </p>
             </div>
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-col sm:items-end gap-2">
               <Button onClick={() => setShowPostModal(true)} icon={<Plus size={15} />}>
                 Post a New Project
               </Button>
               {pendingReviews.length > 0 && (
-                <p className="text-[10px] text-[#FF9F1C] font-semibold">
-                  ⚠️ {pendingReviews.length} student submission needs your rating
+                <p className="text-[11px] text-[#3B82F6] font-semibold">
+                  📌 {pendingReviews.length} student submission needs your rating
                 </p>
               )}
             </div>
@@ -165,7 +165,7 @@ export default function BusinessDashboard() {
 
           {/* Flash message */}
           {successMsg && (
-            <div className="mb-5 p-4 rounded-2xl bg-[#00C49F]/10 border border-[#00C49F]/30 text-xs font-bold text-[#00C49F] flex items-center gap-2 animate-fade-in">
+            <div className="mb-5 p-4 rounded-xl bg-[#10B981]/10 border border-[#10B981]/25 text-xs font-bold text-[#10B981] flex items-center gap-2 animate-fade-in">
               <CheckCircle2 size={16} /> {successMsg}
             </div>
           )}
@@ -178,8 +178,10 @@ export default function BusinessDashboard() {
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
-                    ${isActive ? 'bg-[#FF9F1C] text-[#050A18] border-[#FF9F1C]' : 'bg-[#0B1530] text-slate-300 border-white/10 hover:border-[#FF9F1C]/40 hover:text-white'}`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
+                    ${isActive
+                      ? 'bg-[#3B82F6] text-white border-[#3B82F6] shadow-[0_2px_10px_rgba(59,130,246,0.3)]'
+                      : 'bg-[#0F172A] text-slate-400 border-white/10 hover:border-white/20 hover:text-white'}`}
                 >
                   {tab.label}
                 </button>
@@ -189,17 +191,17 @@ export default function BusinessDashboard() {
 
           {/* ── TAB: HOME ─────────────────────────────────────────────────────── */}
           {activeTab === 'home' && (
-            <div className="space-y-8 animate-fade-in">
+            <div className="space-y-6 animate-fade-in">
               {/* How it works (for businesses) */}
-              <div className="p-5 rounded-3xl bg-[#0052FF]/8 border border-[#0052FF]/25">
-                <p className="text-[11px] font-bold text-[#0052FF] uppercase tracking-wider mb-3">How Twin Connect works for your company</p>
+              <div className="p-5 rounded-2xl bg-[#3B82F6]/10 border border-[#3B82F6]/20">
+                <p className="text-[11px] font-bold text-[#3B82F6] uppercase tracking-wider mb-3">How Twin Connect works for your company</p>
                 <div className="grid sm:grid-cols-3 gap-3">
                   {[
                     { step: '1', icon: '📋', label: 'Post a project', desc: 'Describe what you need (website, data analysis, design, etc.) and what skills are required.' },
                     { step: '2', icon: '👨‍🎓', label: 'A student works on it', desc: 'A matched student and their industry mentor work together on your project.' },
                     { step: '3', icon: '✅', label: 'You rate the work', desc: 'When done, you review and rate the work. The student gets it as a verified credential.' },
                   ].map(s => (
-                    <div key={s.step} className="p-3 rounded-2xl bg-[#070C18] border border-white/8 text-center">
+                    <div key={s.step} className="p-3.5 rounded-xl bg-[#090D16] border border-white/8 text-center">
                       <span className="text-2xl block mb-1">{s.icon}</span>
                       <p className="text-sm font-bold text-white mb-1">Step {s.step}: {s.label}</p>
                       <p className="text-[11px] text-slate-400 leading-relaxed">{s.desc}</p>
@@ -213,15 +215,15 @@ export default function BusinessDashboard() {
                 <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📊 Your Activity</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { label: 'Projects Posted', value: projects.length, sub: 'live on platform', color: '#0052FF' },
-                    { label: 'Student Applicants', value: projects.reduce((a, p) => a + p.applicantsCount, 0), sub: 'across all projects', color: '#00C49F' },
-                    { label: 'Pending Your Review', value: pendingReviews.length, sub: 'student submissions', color: pendingReviews.length > 0 ? '#FF4D4D' : '#00C49F' },
-                    { label: 'Work Endorsed', value: endorsed.length + submissions.filter(s => s.rated).length, sub: 'verified credentials issued', color: '#FF9F1C' },
+                    { label: 'Projects Posted', value: projects.length, sub: 'live on platform', color: '#3B82F6' },
+                    { label: 'Student Applicants', value: projects.reduce((a, p) => a + p.applicantsCount, 0), sub: 'across all projects', color: '#10B981' },
+                    { label: 'Pending Your Review', value: pendingReviews.length, sub: 'student submissions', color: pendingReviews.length > 0 ? '#3B82F6' : '#10B981' },
+                    { label: 'Work Endorsed', value: endorsed.length + submissions.filter(s => s.rated).length, sub: 'verified credentials issued', color: '#3B82F6' },
                   ].map(card => (
-                    <div key={card.label} className="bg-[#0B1530]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 hover:border-[#FF9F1C]/30 transition-colors">
-                      <span className="text-[11px] text-slate-400 block mb-2">{card.label}</span>
+                    <div key={card.label} className="bg-[#0F172A] rounded-2xl border border-white/[0.08] p-4 flex flex-col hover:border-white/20 transition-colors">
+                      <span className="text-[11px] text-slate-400 mb-2">{card.label}</span>
                       <p className="text-2xl font-bold font-mono" style={{ color: card.color }}>{card.value}</p>
-                      <span className="text-[10px] text-slate-500 mt-1 block">{card.sub}</span>
+                      <span className="text-[10px] text-slate-500 mt-1">{card.sub}</span>
                     </div>
                   ))}
                 </div>

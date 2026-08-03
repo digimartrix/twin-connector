@@ -111,24 +111,24 @@ export default function MentorDashboard() {
         <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
 
           {/* Header */}
-          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#00C49F]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mb-6 p-6 rounded-2xl bg-[#0F172A] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] text-[#00C49F] font-semibold mb-0.5">👋 Welcome back, Mentor</p>
-              <h1 className="text-2xl sm:text-3xl font-bold text-white">
+              <p className="text-[11px] text-[#10B981] font-semibold mb-0.5 uppercase tracking-wider">👋 Welcome back, Mentor</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
                 Hi, {user?.full_name?.split(' ')[0] || 'Priya'}!
               </h1>
               <p className="text-slate-400 text-xs mt-1">
                 🏢 {user?.company || 'Google'} &nbsp;·&nbsp; 💼 {user?.designation || 'Staff Software Engineer'} &nbsp;·&nbsp; 👥 Guiding {students.length} students
               </p>
             </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <span className="text-xs font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-3.5 py-1.5 rounded-full flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00C49F] animate-pulse" />
+            <div className="flex flex-col sm:items-end gap-1.5">
+              <span className="text-xs font-bold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-3.5 py-1.5 rounded-full flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
                 Verified Industry Mentor
               </span>
               {needsEndorsement.length > 0 && (
-                <p className="text-[10px] text-[#FF9F1C] font-semibold">
-                  ⚠️ {needsEndorsement.length} student submission needs your review
+                <p className="text-[11px] text-[#3B82F6] font-semibold">
+                  📌 {needsEndorsement.length} student submission waiting for review
                 </p>
               )}
             </div>
@@ -136,7 +136,7 @@ export default function MentorDashboard() {
 
           {/* Success flash */}
           {successMsg && (
-            <div className="mb-5 p-4 rounded-2xl bg-[#00C49F]/10 border border-[#00C49F]/30 text-xs font-bold text-[#00C49F] flex items-center gap-2 animate-fade-in">
+            <div className="mb-5 p-4 rounded-xl bg-[#10B981]/10 border border-[#10B981]/25 text-xs font-bold text-[#10B981] flex items-center gap-2 animate-fade-in">
               <CheckCircle2 size={16} /> {successMsg}
             </div>
           )}
@@ -149,8 +149,10 @@ export default function MentorDashboard() {
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
-                    ${isActive ? 'bg-[#00C49F] text-[#050A18] border-[#00C49F]' : 'bg-[#0B1530] text-slate-300 border-white/10 hover:border-[#00C49F]/40 hover:text-white'}`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
+                    ${isActive
+                      ? 'bg-[#3B82F6] text-white border-[#3B82F6] shadow-[0_2px_10px_rgba(59,130,246,0.3)]'
+                      : 'bg-[#0F172A] text-slate-400 border-white/10 hover:border-white/20 hover:text-white'}`}
                 >
                   {tab.label}
                 </button>
@@ -160,13 +162,13 @@ export default function MentorDashboard() {
 
           {/* ── TAB: HOME ─────────────────────────────────────────────────────── */}
           {activeTab === 'home' && (
-            <div className="space-y-8 animate-fade-in">
+            <div className="space-y-6 animate-fade-in">
 
               {/* Tip of the day */}
-              <div className="p-4 rounded-2xl bg-[#0052FF]/10 border border-[#0052FF]/25 flex items-start gap-3">
-                <BookOpen size={16} className="text-[#0052FF] mt-0.5 flex-shrink-0" />
+              <div className="p-4 rounded-xl bg-[#3B82F6]/10 border border-[#3B82F6]/20 flex items-start gap-3">
+                <BookOpen size={16} className="text-[#3B82F6] mt-0.5 flex-shrink-0" />
                 <div>
-                  <p className="text-[10px] font-bold text-[#0052FF] uppercase tracking-wider mb-0.5">Mentor Tip</p>
+                  <p className="text-[10px] font-bold text-[#3B82F6] uppercase tracking-wider mb-0.5">Mentor Tip</p>
                   <p className="text-xs text-slate-300">{MENTOR_TIPS[tipIdx]}</p>
                 </div>
               </div>
@@ -176,12 +178,12 @@ export default function MentorDashboard() {
                 <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📊 Your Impact So Far</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { label: 'Students You Guide', value: students.length, sub: 'currently active', color: '#0052FF' },
-                    { label: 'Tasks Completed', value: students.reduce((a, s) => a + s.goalsDone, 0), sub: 'across all students', color: '#00C49F' },
-                    { label: 'Work Endorsed', value: endorsed.length, sub: 'projects signed off', color: '#FF9F1C' },
-                    { label: 'Pending Review', value: needsEndorsement.length, sub: 'needs your sign-off', color: needsEndorsement.length > 0 ? '#FF4D4D' : '#00C49F' },
+                    { label: 'Students You Guide', value: students.length, sub: 'currently active', color: '#3B82F6' },
+                    { label: 'Tasks Completed', value: students.reduce((a, s) => a + s.goalsDone, 0), sub: 'across all students', color: '#10B981' },
+                    { label: 'Work Endorsed', value: endorsed.length, sub: 'projects signed off', color: '#3B82F6' },
+                    { label: 'Pending Review', value: needsEndorsement.length, sub: 'needs your sign-off', color: needsEndorsement.length > 0 ? '#3B82F6' : '#10B981' },
                   ].map(card => (
-                    <div key={card.label} className="bg-[#0B1530]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 flex flex-col hover:border-[#00C49F]/30 transition-colors">
+                    <div key={card.label} className="bg-[#0F172A] rounded-2xl border border-white/[0.08] p-4 flex flex-col hover:border-white/20 transition-colors">
                       <span className="text-[11px] text-slate-400 mb-2">{card.label}</span>
                       <p className="text-2xl font-bold font-mono" style={{ color: card.color }}>{card.value}</p>
                       <span className="text-[10px] text-slate-500 mt-1">{card.sub}</span>
@@ -192,25 +194,25 @@ export default function MentorDashboard() {
 
               {/* Urgent: needs endorsement */}
               {needsEndorsement.length > 0 && (
-                <div className="p-5 rounded-[24px] bg-[#FF9F1C]/8 border border-[#FF9F1C]/30 backdrop-blur-md space-y-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <AlertCircle size={17} className="text-[#FF9F1C]" />
-                    <h2 className="text-[15px] font-bold text-white">Action needed — Student work is waiting for your sign-off</h2>
+                <div className="p-5 rounded-2xl bg-[#3B82F6]/10 border border-[#3B82F6]/25 space-y-3">
+                  <div className="flex items-center gap-2 mb-1">
+                    <AlertCircle size={17} className="text-[#3B82F6]" />
+                    <h2 className="text-[15px] font-bold text-white tracking-tight">Action needed — Student work is waiting for your sign-off</h2>
                   </div>
-                  <p className="text-[11px] text-slate-400 ml-7">The company has already rated this work. Now it needs your mentor endorsement to go on the student's portfolio.</p>
+                  <p className="text-xs text-slate-400 ml-6">The company has already rated this work. Now it needs your mentor endorsement to go on the student's portfolio.</p>
                   {needsEndorsement.map(s => (
-                    <div key={s.id} className="p-4 rounded-[20px] bg-[#050A18]/80 border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={s.id} className="p-4 rounded-xl bg-[#090D16] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div>
-                        <p className="text-xs font-bold text-[#00C49F]">Student: {s.full_name}</p>
+                        <p className="text-xs font-bold text-[#10B981]">Student: {s.full_name}</p>
                         <p className="text-sm font-bold text-white mt-0.5">{s.activeProject}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">Company: {s.projectClient} · Rated {s.clientRating}⭐ by the business</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Company: {s.projectClient} · Rated {s.clientRating} / 5 by the business</p>
                         {s.workLink && (
-                          <a href={s.workLink} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0052FF] hover:underline mt-1 inline-flex items-center gap-1">
+                          <a href={s.workLink} target="_blank" rel="noopener noreferrer" className="text-xs text-[#3B82F6] hover:underline mt-1 inline-flex items-center gap-1">
                             View submitted work →
                           </a>
                         )}
                       </div>
-                      <Button variant="teal" size="sm" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={14} />}>
+                      <Button variant="success" size="sm" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={14} />}>
                         Sign & Add to Portfolio
                       </Button>
                     </div>

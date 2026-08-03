@@ -306,7 +306,7 @@ export default function StudentDashboard() {
                 </div>
               </div>
               <div className="flex flex-col sm:items-end gap-2">
-                <Button variant="gold" size="sm" onClick={() => switchTab('portfolio')} icon={<Sparkles size={14} />}>
+                <Button variant="primary" size="sm" onClick={() => switchTab('portfolio')} icon={<Sparkles size={14} />}>
                   View Public Portfolio
                 </Button>
                 <span className="text-[10px] text-slate-400">3 Dual-Signed Commercial Projects</span>
@@ -355,10 +355,10 @@ export default function StudentDashboard() {
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <Star size={14} className="text-[#F59E0B]" fill="#F59E0B" />
+                      <Star size={14} className="text-[#10B981]" fill="#10B981" />
                       <span className="font-medium">Client Rating</span>
                     </div>
-                    <p className="text-2xl font-bold text-[#F59E0B] font-mono">5.0 ★</p>
+                    <p className="text-2xl font-bold text-[#10B981] font-mono">5.0 / 5</p>
                     <p className="text-[10px] text-slate-400">100% Client Satisfaction</p>
                   </div>
 
@@ -384,11 +384,11 @@ export default function StudentDashboard() {
 
               {/* NEXT ACTION MILESTONE */}
               {aiSnapshot?.engagement?.nextMilestone && (
-                <div className="flex items-center gap-3.5 px-5 py-4 bg-[#F59E0B]/10 border border-[#F59E0B]/25 rounded-2xl backdrop-blur-md">
-                  <Zap size={18} className="text-[#F59E0B] flex-shrink-0" />
+                <div className="flex items-center gap-3.5 px-5 py-4 bg-[#3B82F6]/10 border border-[#3B82F6]/25 rounded-2xl backdrop-blur-md">
+                  <Zap size={18} className="text-[#3B82F6] flex-shrink-0" />
                   <div>
-                    <p className="text-[10px] font-mono font-bold text-[#F59E0B] uppercase tracking-wider mb-0.5">RECOMMENDED NEXT ACTION</p>
-                    <p className="text-xs text-amber-100 font-medium">{aiSnapshot.engagement.nextMilestone}</p>
+                    <p className="text-[10px] font-mono font-bold text-[#3B82F6] uppercase tracking-wider mb-0.5">RECOMMENDED NEXT ACTION</p>
+                    <p className="text-xs text-slate-200 font-medium">{aiSnapshot.engagement.nextMilestone}</p>
                   </div>
                 </div>
               )}

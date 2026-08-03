@@ -46,7 +46,7 @@ export default function MentorCard({ mentor, mentorProfile, compact = false }) {
 
           {mentorProfile?.designation && (
             <div className="flex items-center gap-2 text-[13px] text-slate-300">
-              <Briefcase size={14} className="text-[#F59E0B]" />
+              <Briefcase size={14} className="text-[#3B82F6]" />
               <span>{mentorProfile.designation}</span>
             </div>
           )}

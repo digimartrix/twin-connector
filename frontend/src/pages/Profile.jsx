@@ -26,8 +26,8 @@ const AVATAR_PRESETS = [
 const ROLE_META = {
   student:  { color: '#3B82F6', label: 'Student',  bg: 'rgba(59,130,246,0.12)',  border: 'rgba(59,130,246,0.30)' },
   mentor:   { color: '#10B981', label: 'Mentor',   bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.30)' },
-  business: { color: '#F59E0B', label: 'Business', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.30)' },
-  admin:    { color: '#A78BFA', label: 'Admin',    bg: 'rgba(167,139,250,0.12)', border: 'rgba(167,139,250,0.30)' },
+  business: { color: '#2563EB', label: 'Business', bg: 'rgba(37,99,235,0.12)',  border: 'rgba(37,99,235,0.30)' },
+  admin:    { color: '#0EA5E9', label: 'Admin',    bg: 'rgba(14,165,233,0.12)', border: 'rgba(14,165,233,0.30)' },
 };
 
 /* ── Reusable Field Components ───────────────────────────────────────── */
