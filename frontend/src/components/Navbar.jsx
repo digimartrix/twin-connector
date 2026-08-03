@@ -74,23 +74,10 @@ export default function Navbar({ notificationCount = 0 }) {
         </span>
       </Link>
 
-      {/* ── Center: Interactive Quotes Ticker ── */}
-      <div
-        onClick={() => {
-          setQuoteFading(true);
-          setTimeout(() => {
-            setQuoteIdx(prev => (prev + 1) % HERO_QUOTES.length);
-            setQuoteFading(false);
-          }, 200);
-        }}
-        className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.07] hover:border-[#3B82F6]/40 transition-all cursor-pointer select-none max-w-md"
-        title="Click to cycle quote"
-      >
-        <Sparkles size={13} className="text-[#3B82F6] flex-shrink-0 animate-pulse" />
-        <div className={`text-[11px] text-slate-300 truncate transition-opacity duration-300 ${quoteFading ? 'opacity-0' : 'opacity-100'}`}>
-          <span className="font-semibold text-white">"{currentQuote.text}"</span>
-          <span className="text-slate-500 ml-1.5">— {currentQuote.author}</span>
-        </div>
+      {/* ── Center: Clean Platform Tag ── */}
+      <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-xs text-slate-300">
+        <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span className="font-medium">Industry Mentorship & Verified Projects</span>
       </div>
 
       {/* ── Right Actions ── */}

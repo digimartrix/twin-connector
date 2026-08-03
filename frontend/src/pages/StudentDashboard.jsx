@@ -218,8 +218,8 @@ const MENTOR_POOL = [
                 <img src={logoImg} alt="Twin Connect Emblem" className="w-16 h-16 rounded-full object-contain flex-shrink-0 drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]" />
                 <div>
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="text-[10px] font-mono font-bold text-[#10B981] bg-[#10B981]/15 px-2.5 py-0.5 rounded-full border border-[#10B981]/30 uppercase tracking-wider flex items-center gap-1">
-                      <ShieldCheck size={12} /> VERIFIED STUDENT TALENT
+                    <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+                      <ShieldCheck size={13} /> Verified Student Profile
                     </span>
                     <TrackTag name={profile?.track?.name || 'Tech / Web Development'} />
                   </div>
@@ -228,8 +228,6 @@ const MENTOR_POOL = [
                   </h1>
                   <p className="text-slate-400 text-xs mt-1 flex items-center gap-3">
                     <span>{profCollege}</span>
-                    <span className="text-slate-600">•</span>
-                    <span>3rd Year Engineering</span>
                   </p>
                 </div>
               </div>
@@ -249,63 +247,46 @@ const MENTOR_POOL = [
               {/* METRICS OVERVIEW GRID */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-[13px] font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                    <TrendingUp size={14} className="text-[#3B82F6]" />
-                    Performance Metrics & Competency Index
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <TrendingUp size={16} className="text-blue-400" />
+                    Overview & Progress
                   </h2>
                 </div>
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-                  {/* Overall Activity Score Ring */}
-                  <div className="lg:col-span-1 glass-panel p-5 flex flex-col items-center justify-center text-center">
-                    <div className="relative w-16 h-16 mb-2">
-                      <svg className="w-full h-full -rotate-90" viewBox="0 0 64 64">
-                        <circle cx="32" cy="32" r="26" fill="none" stroke="#0F1629" strokeWidth="7" />
-                        <circle cx="32" cy="32" r="26" fill="none" stroke="#10B981" strokeWidth="7"
-                          strokeDasharray={`${(aiSnapshot?.engagement?.score || 75) * 1.634} 200`}
-                          strokeLinecap="round" />
-                      </svg>
-                      <span className="absolute inset-0 flex items-center justify-center text-lg font-extrabold text-white font-mono">
-                        {aiSnapshot?.engagement?.score || 75}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-bold text-[#10B981]">Activity Index</span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">{aiSnapshot?.engagement?.level || 'Advanced'} Rank</span>
-                  </div>
-
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div className="glass-card p-4.5 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <Award size={14} className="text-[#10B981]" />
+                      <Award size={14} className="text-emerald-400" />
                       <span className="font-medium">Verified Projects</span>
                     </div>
-                    <p className="text-2xl font-bold text-white font-mono">{submissionsCount}</p>
-                    <p className="text-[10px] text-slate-400">{submissionsCount > 0 ? 'Dual-Signed Credentials' : 'Zero Verified Projects'}</p>
+                    <p className="text-2xl font-bold text-white">{submissionsCount}</p>
+                    <p className="text-[11px] text-slate-400">{submissionsCount > 0 ? 'Completed Projects' : 'No projects completed yet'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <Star size={14} className="text-[#10B981]" fill="#10B981" />
+                      <Star size={14} className="text-amber-400" fill="#FBBF24" />
                       <span className="font-medium">Client Rating</span>
                     </div>
-                    <p className="text-2xl font-bold text-[#10B981] font-mono">{submissionsCount > 0 ? '5.0 / 5' : 'New Talent'}</p>
-                    <p className="text-[10px] text-slate-400">{submissionsCount > 0 ? '100% Client Satisfaction' : 'Pending First Project'}</p>
+                    <p className="text-2xl font-bold text-amber-400">{submissionsCount > 0 ? '5.0 / 5' : 'New Account'}</p>
+                    <p className="text-[11px] text-slate-400">{submissionsCount > 0 ? 'Verified Client Feedback' : 'Ready for First Project'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <CheckCircle2 size={14} className="text-[#3B82F6]" />
-                      <span className="font-medium">Monthly Goals</span>
+                      <CheckCircle2 size={14} className="text-blue-400" />
+                      <span className="font-medium">Goals Completed</span>
                     </div>
-                    <p className="text-2xl font-bold text-[#3B82F6] font-mono">{doneGoals}/{totalGoals}</p>
-                    <p className="text-[10px] text-slate-400">{totalGoals > 0 ? `${Math.round((doneGoals / totalGoals) * 100)}% Completion Rate` : '0 Active Deliverables'}</p>
+                    <p className="text-2xl font-bold text-blue-400">{doneGoals}/{totalGoals}</p>
+                    <p className="text-[11px] text-slate-400">{totalGoals > 0 ? `${Math.round((doneGoals / totalGoals) * 100)}% Completed` : 'No goals assigned yet'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <TrendingUp size={14} className="text-[#10B981]" />
-                      <span className="font-medium">Skill Proficiency</span>
+                      <TrendingUp size={14} className="text-emerald-400" />
+                      <span className="font-medium">Listed Skills</span>
                     </div>
-                    <p className="text-xl font-bold text-[#10B981] font-mono">{profSkills.length > 0 ? `${profSkills.length} Skills Listed` : 'Onboarding Active'}</p>
-                    <p className="text-[10px] text-slate-400">Verified Capability</p>
+                    <p className="text-2xl font-bold text-emerald-400">{profSkills.length}</p>
+                    <p className="text-[11px] text-slate-400">Added to Profile</p>
                   </div>
                 </div>
               </div>
@@ -325,10 +306,10 @@ const MENTOR_POOL = [
               <section>
                 <div className="mb-4">
                   <div className="flex items-center gap-2 mb-1">
-                    <Route size={18} className="text-[#3B82F6]" />
-                    <h2 className="text-[17px] font-bold text-white tracking-tight">Structured Professional Pathway</h2>
+                    <Route size={18} className="text-blue-400" />
+                    <h2 className="text-base font-bold text-white tracking-tight">Learning & Achievement Steps</h2>
                   </div>
-                  <p className="text-[11px] text-slate-400 ml-6">Complete milestones sequentially to unlock verified industry credentials.</p>
+                  <p className="text-xs text-slate-400 ml-6">Follow your journey from onboarding to project completion.</p>
                 </div>
                 <div className="relative">
                   <div className="absolute left-5 top-6 bottom-6 w-px bg-white/10 hidden sm:block" />

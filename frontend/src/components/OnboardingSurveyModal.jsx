@@ -68,22 +68,22 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in font-ui">
       <div className="relative w-full max-w-2xl bg-[#090D16] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
         
-        {/* Modal Header — Corporate MNC styling */}
-        <div className="p-6 bg-[#0F172A] border-b border-white/10 flex items-center justify-between">
+        {/* Modal Header */}
+        <div className="p-5 bg-[#0F172A] border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#3B82F6]">
-              <Target size={18} />
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+              <Target size={16} />
             </div>
             <div>
-              <p className="text-[10px] font-mono font-bold text-[#3B82F6] uppercase tracking-widest">ONBOARDING SURVEY · STEP {step} OF 4</p>
-              <h2 className="text-base font-bold text-white tracking-tight">Setup Talent Skill Profile</h2>
+              <p className="text-xs font-semibold text-blue-400">Step {step} of 4</p>
+              <h2 className="text-base font-bold text-white tracking-tight">Talent Onboarding Survey</h2>
             </div>
           </div>
-          <span className="text-xs font-mono font-bold text-slate-300 bg-white/5 px-3 py-1 rounded-full border border-white/10">
-            {step === 1 && '1. Primary Track'}
-            {step === 2 && '2. Current Skills'}
-            {step === 3 && '3. Learning Goals'}
-            {step === 4 && '4. Background'}
+          <span className="text-xs font-medium text-slate-300 bg-white/5 px-3 py-1 rounded-full border border-white/10">
+            {step === 1 && 'Specialization'}
+            {step === 2 && 'Skills'}
+            {step === 3 && 'Goals'}
+            {step === 4 && 'Background'}
           </span>
         </div>
 

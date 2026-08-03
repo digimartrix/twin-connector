@@ -78,10 +78,9 @@ export default function SidebarNav() {
     <aside className="hidden lg:flex flex-col fixed left-0 top-20 bottom-0 w-64 bg-[#050A18]/80 backdrop-blur-2xl border-r border-white/[0.06] z-40 py-6 px-4">
 
       {/* Role Indicator Card */}
-      <div className="mb-5 px-4 py-3.5 rounded-[20px] bg-[#0052FF]/10 border border-[#0052FF]/20 backdrop-blur-md">
-        <p className="text-[10px] font-mono text-[#0052FF] uppercase tracking-widest font-bold mb-0.5">Logged in as</p>
-        <p className="text-[13.5px] font-bold text-white">{roleInfo.label}</p>
-        <p className="text-[10px] text-slate-400 mt-0.5">{roleInfo.desc}</p>
+      <div className="mb-5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+        <p className="text-xs font-semibold text-white">{roleInfo.label}</p>
+        <p className="text-[11px] text-slate-400 mt-0.5">{roleInfo.desc}</p>
       </div>
 
       <nav aria-label="Main navigation" className="flex-1">
@@ -115,14 +114,9 @@ export default function SidebarNav() {
       </nav>
 
       {/* Platform Status */}
-      <div className="px-4 py-3.5 rounded-[20px] bg-[#0B1530]/60 border border-white/[0.06] mt-4">
-        <p className="text-[10px] font-bold text-[#00C49F] mb-0.5 flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#00C49F] animate-pulse" />
-          Dual-Verified System Active
-        </p>
-        <p className="text-[10px] text-slate-500 leading-relaxed">
-          All work signed by both company clients and industry mentors.
-        </p>
+      <div className="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] mt-4 flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
+        <span className="text-xs text-slate-400">Twin Connect Platform</span>
       </div>
     </aside>
   );
