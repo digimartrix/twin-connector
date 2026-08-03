@@ -63,8 +63,17 @@ export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [dbConnected, setDbConnected] = useState(false);
 
   useEffect(() => {
+    // Check live Supabase DB connection
+    supabase.from('users').select('id').limit(1)
+      .then(({ error }) => {
+        if (!error) setDbConnected(true);
+        else console.warn('Supabase DB ping note:', error?.message);
+      })
+      .catch(e => console.warn('Supabase DB connection exception:', e));
+
     const stored = localStorage.getItem('twin_user_session');
     if (stored) {
       try {
@@ -238,7 +247,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      session, user, profile, loading, signOut,
+      session, user, profile, loading, dbConnected, signOut,
       loginAsRole, loginAsDemoUser: loginAsRole, registerAccount, updateProfile
     }}>
       {children}
