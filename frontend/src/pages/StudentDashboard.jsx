@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronRight, Sparkles, Target, Briefcase, Award, CheckCircle2, Star, TrendingUp,
-  Search, FileText, Bell, User, ExternalLink, SlidersHorizontal, ArrowRight, ShieldCheck, X, Plus, Save,
+  Search, FileText, Bell, User, UserCheck, ExternalLink, SlidersHorizontal, ArrowRight, ShieldCheck, X, Plus, Save,
   Brain, Zap, Lock, Route
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
