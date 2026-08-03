@@ -102,15 +102,19 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }
 
-  function registerAccount(customFields) {
+  async function registerAccount(customFields) {
     const r = customFields.role || 'student';
-    const id = 'user-' + Date.now();
+    // Generate valid UUID for Supabase uuid column
+    const id = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `f${Date.now().toString(16).slice(-8)}-0000-4000-8000-000000000000`;
+
     const u = {
       id,
       email: customFields.email,
       full_name: customFields.full_name,
       role: r,
-      phone: customFields.phone || '+91 98765 00000',
+      phone: customFields.phone || '',
     };
 
     let prof = {
@@ -119,39 +123,35 @@ export function AuthProvider({ children }) {
       full_name: customFields.full_name,
       email: customFields.email,
       role: r,
-      phone: customFields.phone || '+91 98765 00000',
+      phone: customFields.phone || '',
     };
 
     if (r === 'student') {
       prof = {
         ...prof,
-        college_name: customFields.college || 'PSG College of Technology',
-        year_of_study: parseInt(customFields.year) || 3,
-        track: { name: customFields.track || 'Tech / Web Development' },
-        bio: customFields.bio || 'Motivated student building dual-verified commercial project portfolio.',
-        skills: customFields.skills || ['React', 'Node.js', 'TypeScript', 'Tailwind CSS'],
-        github_url: customFields.github_url || '',
-        linkedin_url: customFields.linkedin_url || '',
+        college_name: customFields.college_name || customFields.college || 'University / Institution',
+        year_of_study: parseInt(customFields.year_of_study) || 3,
+        track: customFields.track ? (typeof customFields.track === 'string' ? { name: customFields.track } : customFields.track) : { name: 'Tech / Web Development' },
+        bio: customFields.bio || 'Building dual-verified commercial project portfolio.',
+        skills: customFields.skills || [],
+        has_completed_onboarding: customFields.has_completed_onboarding || false,
       };
     } else if (r === 'mentor') {
       prof = {
         ...prof,
-        company: customFields.company || 'Google',
-        designation: customFields.designation || 'Senior Engineer',
+        company: customFields.company || 'Tech Company',
+        designation: customFields.designation || 'Software Engineer',
         years_experience: parseInt(customFields.years_experience) || 5,
         expertise_domains: customFields.expertise_domains || ['System Architecture', 'Mentorship'],
-        linkedin_url: customFields.linkedin_url || '',
-        availability_hours: customFields.availability_hours || '3 hours / week',
         verified: true,
       };
     } else if (r === 'business') {
       prof = {
         ...prof,
-        company_name: customFields.company_name || 'Nova Labs',
-        industry: customFields.industry || 'SaaS & Web Software',
+        company_name: customFields.company_name || 'Enterprise Partner',
+        industry: customFields.industry || 'Technology',
         company_size: customFields.company_size || '10-50 Employees',
-        website: customFields.website || 'https://example.com',
-        gstin: customFields.gstin || '',
+        website: customFields.website || '',
         verified: true,
       };
     }
@@ -160,10 +160,36 @@ export function AuthProvider({ children }) {
     setProfile(prof);
     setSession({ user: u });
     localStorage.setItem('twin_user_session', JSON.stringify({ user: u, profile: prof }));
+
+    // Write record to Supabase public.users and profiles database tables in real-time
+    try {
+      await supabase.from('users').upsert([{
+        id,
+        role: r,
+        full_name: customFields.full_name,
+        email: customFields.email,
+        phone: customFields.phone || ''
+      }]);
+
+      if (r === 'student') {
+        await supabase.from('student_profiles').upsert([{
+          id,
+          user_id: id,
+          college_name: prof.college_name,
+          year_of_study: prof.year_of_study,
+          skills: prof.skills,
+          bio: prof.bio
+        }]);
+      }
+    } catch (dbErr) {
+      console.warn('Supabase DB real-time write note:', dbErr);
+    }
+
     setLoading(false);
+    return u;
   }
 
-  function updateProfile(updatedFields) {
+  async function updateProfile(updatedFields) {
     const newProf = { ...profile, ...updatedFields };
     const newUser = {
       ...user,
@@ -175,6 +201,31 @@ export function AuthProvider({ children }) {
     setUser(newUser);
     setProfile(newProf);
     localStorage.setItem('twin_user_session', JSON.stringify({ user: newUser, profile: newProf }));
+
+    if (newUser?.id) {
+      try {
+        await supabase.from('users').upsert([{
+          id: newUser.id,
+          role: newUser.role || 'student',
+          full_name: newUser.full_name,
+          email: newUser.email,
+          phone: newUser.phone || ''
+        }]);
+
+        if (newUser.role === 'student' || newProf.role === 'student') {
+          await supabase.from('student_profiles').upsert([{
+            id: newUser.id,
+            user_id: newUser.id,
+            college_name: newProf.college_name || '',
+            year_of_study: typeof newProf.year_of_study === 'number' ? newProf.year_of_study : parseInt(newProf.year_of_study) || 1,
+            skills: newProf.skills || [],
+            bio: newProf.bio || ''
+          }]);
+        }
+      } catch (err) {
+        console.warn('Supabase DB profile update note:', err);
+      }
+    }
   }
 
   async function signOut() {

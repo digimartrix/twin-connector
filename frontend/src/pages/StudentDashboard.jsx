@@ -333,8 +333,8 @@ const MENTOR_POOL = [
                       <Award size={14} className="text-[#10B981]" />
                       <span className="font-medium">Verified Projects</span>
                     </div>
-                    <p className="text-2xl font-bold text-white font-mono">3</p>
-                    <p className="text-[10px] text-slate-400">Dual-Signed Credentials</p>
+                    <p className="text-2xl font-bold text-white font-mono">{isDemoUser ? 3 : 0}</p>
+                    <p className="text-[10px] text-slate-400">{isDemoUser ? 'Dual-Signed Credentials' : 'Zero Verified Projects'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
@@ -342,8 +342,8 @@ const MENTOR_POOL = [
                       <Star size={14} className="text-[#10B981]" fill="#10B981" />
                       <span className="font-medium">Client Rating</span>
                     </div>
-                    <p className="text-2xl font-bold text-[#10B981] font-mono">5.0 / 5</p>
-                    <p className="text-[10px] text-slate-400">100% Client Satisfaction</p>
+                    <p className="text-2xl font-bold text-[#10B981] font-mono">{isDemoUser ? '5.0 / 5' : 'New Talent'}</p>
+                    <p className="text-[10px] text-slate-400">{isDemoUser ? '100% Client Satisfaction' : 'Pending First Project'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
@@ -352,7 +352,7 @@ const MENTOR_POOL = [
                       <span className="font-medium">Monthly Goals</span>
                     </div>
                     <p className="text-2xl font-bold text-[#3B82F6] font-mono">{doneGoals}/{totalGoals}</p>
-                    <p className="text-[10px] text-slate-400">75% Completion Rate</p>
+                    <p className="text-[10px] text-slate-400">{totalGoals > 0 ? `${Math.round((doneGoals / totalGoals) * 100)}% Completion Rate` : '0 Active Deliverables'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
@@ -360,7 +360,7 @@ const MENTOR_POOL = [
                       <TrendingUp size={14} className="text-[#10B981]" />
                       <span className="font-medium">Skill Proficiency</span>
                     </div>
-                    <p className="text-xl font-bold text-[#10B981] font-mono">{aiSnapshot?.engagement?.level || 'Advanced'}</p>
+                    <p className="text-xl font-bold text-[#10B981] font-mono">{isDemoUser ? (aiSnapshot?.engagement?.level || 'Advanced') : (profSkills.length > 0 ? `${profSkills.length} Skills Listed` : 'Onboarding Active')}</p>
                     <p className="text-[10px] text-slate-400">Verified Capability</p>
                   </div>
                 </div>
@@ -389,7 +389,44 @@ const MENTOR_POOL = [
                 <div className="relative">
                   <div className="absolute left-5 top-6 bottom-6 w-px bg-white/10 hidden sm:block" />
                   <div className="space-y-3">
-                    {(aiSnapshot?.learningPath || []).map((step, idx) => {
+                    {(isDemoUser ? (aiSnapshot?.learningPath || []) : [
+                      {
+                        id: 'step-1',
+                        phase: 'Step 1 · Account Onboarding',
+                        title: 'Talent Profile & Skill Assessment',
+                        description: 'You completed your profile onboarding survey and identified your current skills and target learning areas.',
+                        status: 'done',
+                        unlocked: true,
+                        ctaLabel: 'View Profile',
+                        ctaRoute: '?tab=profile',
+                      },
+                      {
+                        id: 'step-2',
+                        phase: 'Step 2 · Select Real Project',
+                        title: 'Apply to a Real Company Brief',
+                        description: 'Explore live projects posted by companies and apply to gain hands-on commercial experience.',
+                        status: 'active',
+                        unlocked: true,
+                        ctaLabel: 'Browse Projects',
+                        ctaRoute: '?tab=projects',
+                      },
+                      {
+                        id: 'step-3',
+                        phase: 'Step 3 · Mentor Matching',
+                        title: 'Work with Assigned Industry Mentor',
+                        description: 'Once assigned, collaborate with your verified industry mentor to review code and meet project milestones.',
+                        status: 'locked',
+                        unlocked: false,
+                      },
+                      {
+                        id: 'step-4',
+                        phase: 'Step 4 · Verification & Credentialing',
+                        title: 'Earn Dual-Signed Portfolio Credential',
+                        description: 'Submit completed deliverables for endorsement by both company and mentor.',
+                        status: 'locked',
+                        unlocked: false,
+                      },
+                    ]).map((step, idx) => {
                       const isDone   = step.status === 'done';
                       const isActive = step.status === 'active';
                       const isLocked = !step.unlocked;
@@ -409,9 +446,9 @@ const MENTOR_POOL = [
                               <p className="text-[11px] text-slate-400 leading-relaxed mt-0.5">{step.description}</p>
                             </div>
                             {!isLocked && isActive && (
-                              <a href={step.ctaRoute} className="flex-shrink-0 text-[11px] font-semibold text-white bg-[#3B82F6] hover:bg-blue-600 px-4 py-2 rounded-full transition-colors whitespace-nowrap shadow-md">
+                              <button onClick={() => switchTab(step.ctaRoute.replace('?tab=', ''))} className="flex-shrink-0 text-[11px] font-semibold text-white bg-[#3B82F6] hover:bg-blue-600 px-4 py-2 rounded-full transition-colors whitespace-nowrap shadow-md cursor-pointer">
                                 {step.ctaLabel} →
-                              </a>
+                              </button>
                             )}
                             {isDone && <span className="flex-shrink-0 text-[11px] font-bold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-3 py-1 rounded-full whitespace-nowrap">✓ Completed</span>}
                           </div>
