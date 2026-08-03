@@ -69,15 +69,20 @@ export function AuthProvider({ children }) {
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        setUser(parsed.user);
-        setProfile(parsed.profile);
-        setSession({ user: parsed.user });
-        setLoading(false);
-        return;
+        if (parsed?.user) {
+          setUser(parsed.user);
+          setProfile(parsed.profile);
+          setSession({ user: parsed.user });
+          setLoading(false);
+          return;
+        }
       } catch (e) {}
     }
 
-    loginAsRole('student');
+    setUser(null);
+    setProfile(null);
+    setSession(null);
+    setLoading(false);
   }, []);
 
   function loginAsRole(arg) {
