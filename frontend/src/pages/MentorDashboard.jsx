@@ -79,8 +79,64 @@ export default function MentorDashboard() {
              setStudents(mappedStudents);
           }
         });
+
+      // Realtime DB Listener for Live Mentor Updates
+      const channel = supabase.channel(`mentor_realtime_${user.id}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorships', filter: `mentor_id=eq.${user.id}` }, () => {
+          fetchMentorStudents();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, () => {
+          fetchMentorStudents();
+        })
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
     }
   }, [user]);
+
+  function fetchMentorStudents() {
+    if (!user?.id) return;
+    supabase
+      .from('mentorships')
+      .select(`
+        student_id,
+        student:users!mentorships_student_id_fkey(full_name, phone),
+        student_profile:student_profiles!mentorships_student_id_fkey(college_name, year_of_study),
+        submissions!submissions_student_id_fkey(id, repo_link, client_rating, mentor_endorsed, project:projects(title, business_profile:business_profiles(company_name))),
+        mentor_goals!mentor_goals_mentorship_id_fkey(*)
+      `)
+      .eq('mentor_id', user.id)
+      .then(({ data }) => {
+        if (data) {
+           const mappedStudents = data.map(m => {
+              const total = m.mentor_goals ? m.mentor_goals.length : 0;
+              const done = m.mentor_goals ? m.mentor_goals.filter(g => g.status === 'done').length : 0;
+              const latestSubmission = (m.submissions && m.submissions.length > 0) ? m.submissions[0] : null;
+
+              return {
+                 id: m.student_id,
+                 full_name: m.student?.full_name || 'Unknown Student',
+                 college: m.student_profile?.college_name || '',
+                 track: 'Track Specialization',
+                 phone: m.student?.phone || '',
+                 year: m.student_profile?.year_of_study ? m.student_profile.year_of_study + ' Year' : '',
+                 goalsTotal: total,
+                 goalsDone: done,
+                 activeProject: latestSubmission?.project?.title || 'No active submission',
+                 projectClient: latestSubmission?.project?.business_profile?.company_name || 'N/A',
+                 submittedWork: !!latestSubmission,
+                 workLink: latestSubmission ? latestSubmission.repo_link : null,
+                 clientRating: latestSubmission ? latestSubmission.client_rating : null,
+                 endorsed: latestSubmission ? latestSubmission.mentor_endorsed : false,
+                 submission_id: latestSubmission ? latestSubmission.id : null,
+              };
+           });
+           setStudents(mappedStudents);
+        }
+      });
+  }
 
   async function endorseStudent(student_id) {
     const student = students.find(s => s.id === student_id);

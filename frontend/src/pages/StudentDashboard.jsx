@@ -25,6 +25,7 @@ import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
 import logoImg from '../assets/logo.png';
 import { autoMapMentorForStudent, getMasterState } from '../lib/autoDataMapper';
+import { autoAssignRealTimeMentor } from '../lib/realtimeMatcher';
 
 import OnboardingSurveyModal from '../components/OnboardingSurveyModal';
 
@@ -65,14 +66,23 @@ export default function StudentDashboard() {
         if(data) setProjects(data);
       });
 
-      // 2. Fetch mentor assignment
+      // 2. Fetch or Auto-Assign mentor assignment in real-time
       supabase.from('mentorships').select('*, mentor:users!mentorships_mentor_id_fkey(*), mentor_profile:mentor_profiles!mentorships_mentor_id_fkey(*)')
         .eq('student_id', user.id).eq('status', 'active').maybeSingle()
-        .then(({data}) => {
+        .then(async ({data}) => {
           if (data && data.mentor) {
             setMentor(data.mentor);
             if(data.mentor_profile && data.mentor_profile.length > 0) {
               setMentorProfile(data.mentor_profile[0]);
+            }
+          } else {
+            // AUTOMATIC REAL-TIME MATCHING: Trigger automatic pairing in Supabase
+            const assigned = await autoAssignRealTimeMentor(user.id, profile?.track?.name);
+            if (assigned && assigned.mentor) {
+              setMentor(assigned.mentor);
+              if (assigned.mentor_profile && assigned.mentor_profile.length > 0) {
+                setMentorProfile(assigned.mentor_profile[0]);
+              }
             }
           }
         });
@@ -89,15 +99,39 @@ export default function StudentDashboard() {
         .then(({count}) => {
           setSubmissionsCount(count || 0);
         });
-    }
-  }, [searchParams, user]);
 
-  const handleOnboardingComplete = (surveyData) => {
+      // 5. Realtime DB Listener for live updates
+      const channel = supabase.channel(`student_realtime_${user.id}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorships', filter: `student_id=eq.${user.id}` }, () => {
+          supabase.from('mentorships').select('*, mentor:users!mentorships_mentor_id_fkey(*)')
+            .eq('student_id', user.id).eq('status', 'active').maybeSingle()
+            .then(({ data }) => { if (data?.mentor) setMentor(data.mentor); });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_goals', filter: `student_id=eq.${user.id}` }, () => {
+          supabase.from('mentor_goals').select('*').eq('student_id', user.id).then(({ data }) => { if (data) setGoals(data); });
+        })
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [searchParams, user, profile]);
+
+  const handleOnboardingComplete = async (surveyData) => {
     updateProfile(surveyData);
     setProfSkills(surveyData.skills);
     setProfCollege(surveyData.college_name);
     setProfBio(surveyData.bio);
     setShowSurvey(false);
+
+    // Perform immediate real-time auto-matching on survey submit!
+    if (user?.id) {
+      const assigned = await autoAssignRealTimeMentor(user.id, surveyData.track?.name);
+      if (assigned && assigned.mentor) {
+        setMentor(assigned.mentor);
+      }
+    }
   };
 
 const MENTOR_POOL = [
