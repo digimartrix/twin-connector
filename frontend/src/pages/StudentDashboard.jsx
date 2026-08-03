@@ -155,6 +155,42 @@ export default function StudentDashboard() {
     setShowSurvey(false);
   };
 
+const MENTOR_POOL = [
+  {
+    id: 'demo-mentor-id',
+    full_name: 'Priya Krishnan',
+    email: 'priya@mentor.in',
+    company: 'Google',
+    designation: 'Staff Software Engineer',
+    years_experience: 8,
+    expertise_domains: ['React', 'System Architecture', 'Node.js', 'TypeScript', 'REST API', 'Career Mentorship'],
+    availability_hours: '4 hours / week',
+    verified: true,
+  },
+  {
+    id: 'mentor-2',
+    full_name: 'Arun Venkat',
+    email: 'arun@mentor.in',
+    company: 'Amazon',
+    designation: 'Principal Engineer',
+    years_experience: 12,
+    expertise_domains: ['AWS', 'Docker', 'GraphQL', 'PostgreSQL', 'System Design'],
+    availability_hours: '3 hours / week',
+    verified: true,
+  },
+  {
+    id: 'mentor-3',
+    full_name: 'Sneha Iyer',
+    email: 'sneha@mentor.in',
+    company: 'Stripe',
+    designation: 'Senior UX Lead',
+    years_experience: 7,
+    expertise_domains: ['Figma', 'Design Systems', 'Accessibility', 'User Research'],
+    availability_hours: '5 hours / week',
+    verified: true,
+  },
+];
+
   // ── PLATFORM INTELLIGENCE ENGINE ─────────────────────────────────────────
   // Runs all 7 algorithms every time goals, skills, or profile changes
   const studentForAI = useMemo(() => ({
@@ -166,11 +202,11 @@ export default function StudentDashboard() {
   const aiSnapshot = useMemo(() =>
     runPlatformIntelligence(
       studentForAI,
-      DEMO_MENTOR_POOL,
+      MENTOR_POOL,
       DEMO_PROJECTS,
-      { goals, portfolioCount: DEMO_VERIFIED_PROJECTS.length, weekStreak: 4 }
+      { goals, portfolioCount: isDemoUser ? 3 : 0, weekStreak: isDemoUser ? 4 : 1 }
     ),
-  [studentForAI, goals]);
+  [studentForAI, goals, isDemoUser]);
 
   // AI-ranked projects for the projects tab
   const rankedProjects = useMemo(() =>
