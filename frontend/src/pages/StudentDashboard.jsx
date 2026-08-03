@@ -28,82 +28,18 @@ import { autoMapMentorForStudent, getMasterState } from '../lib/autoDataMapper';
 
 import OnboardingSurveyModal from '../components/OnboardingSurveyModal';
 
-const DEMO_MENTOR = {
-  id: 'demo-mentor-id',
-  full_name: 'Priya Krishnan',
-  email: 'priya@mentor.in',
-  phone: '+91 98765 12345',
-  role: 'mentor',
-};
-
-const DEMO_MENTOR_PROFILE = {
-  company: 'Google',
-  designation: 'Staff Software Engineer',
-  years_experience: 8,
-  verified: true,
-};
-
-const DEMO_GOALS = [
-  { id: 'g-1', title: 'Complete modular React API architecture & state hooks', due_date: '2026-08-10', status: 'done' },
-  { id: 'g-2', title: 'Submit candidate deliverable to Nova Labs project brief', due_date: '2026-08-15', status: 'done' },
-  { id: 'g-3', title: 'Conduct code review session with Priya Krishnan', due_date: '2026-08-20', status: 'done' },
-  { id: 'g-4', title: 'Implement automated unit testing suite for backend endpoints', due_date: '2026-08-28', status: 'open' },
-];
-
-const DEMO_PROJECTS = [
-  {
-    id: 'proj-1',
-    title: 'Full-Stack Customer SaaS Analytics Portal',
-    description: 'Build a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints for Nova Labs.',
-    skills_required: ['React', 'TypeScript', 'Node.js', 'Tailwind CSS'],
-    deadline: '2026-08-30',
-    status: 'open',
-    track: { name: 'Tech / Web Development' },
-    business_profile: { company_name: 'Nova Labs' },
-  },
-  {
-    id: 'proj-2',
-    title: 'Spatial UI Kit & Modern Design System',
-    description: 'Design a high-contrast dark theme design system with 25+ reusable UI components, color tokens, and interactive prototype flows.',
-    skills_required: ['Figma', 'UI/UX Design', 'Design Systems'],
-    deadline: '2026-09-05',
-    status: 'open',
-    track: { name: 'Design / UI-UX' },
-    business_profile: { company_name: 'Nexus Digital' },
-  },
-  {
-    id: 'proj-3',
-    title: 'Real-Time Telemetry Analytics Engine',
-    description: 'Engineered automated tracking pipelines and retention analytics dashboards for e-commerce performance monitoring.',
-    skills_required: ['Python', 'PostgreSQL', 'Data Analytics'],
-    deadline: '2026-09-12',
-    status: 'open',
-    track: { name: 'Data / Analytics' },
-    business_profile: { company_name: 'GrowthMetrics Inc.' },
-  },
-];
-
 export default function StudentDashboard() {
   const { user, profile, updateProfile, signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Determine if this is a legacy demo account or a new real user
-  const isDemoUser = user?.id === 'demo-student-id' || user?.email === 'vikram@college.in';
-
-  // Active dashboard view tab
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'overview');
+  const [showSurvey, setShowSurvey] = useState(() => !profile?.has_completed_onboarding);
 
-  // Survey modal state for new users
-  const [showSurvey, setShowSurvey] = useState(() => {
-    if (isDemoUser) return false;
-    return !profile?.has_completed_onboarding;
-  });
-
-  const [mentor, setMentor] = useState(() => isDemoUser ? DEMO_MENTOR : null);
-  const [mentorProfile, setMentorProfile] = useState(() => isDemoUser ? DEMO_MENTOR_PROFILE : null);
-  const [goals, setGoals] = useState(() => isDemoUser ? DEMO_GOALS : []);
+  const [mentor, setMentor] = useState(null);
+  const [mentorProfile, setMentorProfile] = useState(null);
+  const [goals, setGoals] = useState([]);
   const [newGoalTitle, setNewGoalTitle] = useState('');
-  const [projects, setProjects] = useState(DEMO_PROJECTS);
+  const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedTrack, setSelectedTrack] = useState(null);
 
@@ -112,40 +48,49 @@ export default function StudentDashboard() {
   const [profPhone, setProfPhone] = useState(user?.phone || profile?.phone || '');
   const [profCollege, setProfCollege] = useState(profile?.college_name || 'University / College');
   const [profBio, setProfBio] = useState(profile?.bio || 'Building dual-verified commercial project portfolio.');
-  const [profSkills, setProfSkills] = useState(profile?.skills || (isDemoUser ? ['React', 'Node.js', 'TypeScript', 'Tailwind CSS'] : []));
+  const [profSkills, setProfSkills] = useState(profile?.skills || []);
   const [newSkill, setNewSkill] = useState('');
   const [profSaved, setProfSaved] = useState(false);
+
+  // Submissions for metrics
+  const [submissionsCount, setSubmissionsCount] = useState(0);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     if (tabParam) setActiveTab(tabParam);
 
-    // Check for real approved mentor matches in admin engine storage
-    if (!isDemoUser) {
-      try {
-        const approved = localStorage.getItem('tc_admin_approved');
-        if (approved) {
-          const list = JSON.parse(approved);
-          const found = list.find(m => m.student?.id === user?.id || m.student?.email === user?.email);
-          if (found?.mentor) {
-            setMentor({
-              id: found.mentor.id,
-              full_name: found.mentor.full_name,
-              email: found.mentor.email || 'mentor@twinconnect.in',
-              phone: found.mentor.phone || '',
-              role: 'mentor'
-            });
-            setMentorProfile({
-              company: found.mentor.company,
-              designation: found.mentor.designation,
-              years_experience: 6,
-              verified: true
-            });
+    if (user?.id) {
+      // 1. Fetch available projects
+      supabase.from('projects').select('*, business_profile:business_profiles(*)').then(({data}) => {
+        if(data) setProjects(data);
+      });
+
+      // 2. Fetch mentor assignment
+      supabase.from('mentorships').select('*, mentor:users!mentorships_mentor_id_fkey(*), mentor_profile:mentor_profiles!mentorships_mentor_id_fkey(*)')
+        .eq('student_id', user.id).eq('status', 'active').maybeSingle()
+        .then(({data}) => {
+          if (data && data.mentor) {
+            setMentor(data.mentor);
+            if(data.mentor_profile && data.mentor_profile.length > 0) {
+              setMentorProfile(data.mentor_profile[0]);
+            }
           }
-        }
-      } catch (e) {}
+        });
+
+      // 3. Fetch goals
+      supabase.from('mentor_goals').select('*').eq('student_id', user.id)
+        .then(({data}) => {
+          if(data) setGoals(data);
+        });
+
+      // 4. Fetch submissions (for verified projects count)
+      supabase.from('submissions').select('id', { count: 'exact' })
+        .eq('student_id', user.id).eq('mentor_endorsed', true)
+        .then(({count}) => {
+          setSubmissionsCount(count || 0);
+        });
     }
-  }, [searchParams, user, isDemoUser]);
+  }, [searchParams, user]);
 
   const handleOnboardingComplete = (surveyData) => {
     updateProfile(surveyData);
@@ -203,15 +148,14 @@ const MENTOR_POOL = [
     runPlatformIntelligence(
       studentForAI,
       MENTOR_POOL,
-      DEMO_PROJECTS,
-      { goals, portfolioCount: isDemoUser ? 3 : 0, weekStreak: isDemoUser ? 4 : 1 }
+      projects,
+      { goals, portfolioCount: submissionsCount, weekStreak: 1 }
     ),
-  [studentForAI, goals, isDemoUser]);
+  [studentForAI, goals, projects, submissionsCount]);
 
-  // AI-ranked projects for the projects tab
   const rankedProjects = useMemo(() =>
-    rankProjectsForStudent(studentForAI, DEMO_PROJECTS),
-  [studentForAI]);
+    rankProjectsForStudent(studentForAI, projects),
+  [studentForAI, projects]);
   // ─────────────────────────────────────────────────────────────────────────
 
   function switchTab(t) {
@@ -251,7 +195,7 @@ const MENTOR_POOL = [
   const doneGoals  = goals.filter(g => g.status === 'done').length;
   const totalGoals = goals.length;
 
-  const filteredProjects = (activeTab === 'projects' ? rankedProjects : DEMO_PROJECTS).filter(p => {
+  const filteredProjects = (activeTab === 'projects' ? rankedProjects : projects).filter(p => {
     const matchesSearch = !search || p.title.toLowerCase().includes(search.toLowerCase());
     const matchesTrack  = !selectedTrack || p.track?.name === selectedTrack;
     return matchesSearch && matchesTrack;
@@ -293,7 +237,7 @@ const MENTOR_POOL = [
                 <Button variant="primary" size="sm" onClick={() => switchTab('portfolio')} icon={<Sparkles size={14} />}>
                   View Public Portfolio
                 </Button>
-                <span className="text-[10px] text-slate-400">3 Dual-Signed Commercial Projects</span>
+                <span className="text-[10px] text-slate-400">{submissionsCount} Verified Projects</span>
               </div>
             </div>
           </div>
@@ -333,8 +277,8 @@ const MENTOR_POOL = [
                       <Award size={14} className="text-[#10B981]" />
                       <span className="font-medium">Verified Projects</span>
                     </div>
-                    <p className="text-2xl font-bold text-white font-mono">{isDemoUser ? 3 : 0}</p>
-                    <p className="text-[10px] text-slate-400">{isDemoUser ? 'Dual-Signed Credentials' : 'Zero Verified Projects'}</p>
+                    <p className="text-2xl font-bold text-white font-mono">{submissionsCount}</p>
+                    <p className="text-[10px] text-slate-400">{submissionsCount > 0 ? 'Dual-Signed Credentials' : 'Zero Verified Projects'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
@@ -342,8 +286,8 @@ const MENTOR_POOL = [
                       <Star size={14} className="text-[#10B981]" fill="#10B981" />
                       <span className="font-medium">Client Rating</span>
                     </div>
-                    <p className="text-2xl font-bold text-[#10B981] font-mono">{isDemoUser ? '5.0 / 5' : 'New Talent'}</p>
-                    <p className="text-[10px] text-slate-400">{isDemoUser ? '100% Client Satisfaction' : 'Pending First Project'}</p>
+                    <p className="text-2xl font-bold text-[#10B981] font-mono">{submissionsCount > 0 ? '5.0 / 5' : 'New Talent'}</p>
+                    <p className="text-[10px] text-slate-400">{submissionsCount > 0 ? '100% Client Satisfaction' : 'Pending First Project'}</p>
                   </div>
 
                   <div className="glass-card p-4.5 flex flex-col justify-between">
@@ -360,7 +304,7 @@ const MENTOR_POOL = [
                       <TrendingUp size={14} className="text-[#10B981]" />
                       <span className="font-medium">Skill Proficiency</span>
                     </div>
-                    <p className="text-xl font-bold text-[#10B981] font-mono">{isDemoUser ? (aiSnapshot?.engagement?.level || 'Advanced') : (profSkills.length > 0 ? `${profSkills.length} Skills Listed` : 'Onboarding Active')}</p>
+                    <p className="text-xl font-bold text-[#10B981] font-mono">{profSkills.length > 0 ? `${profSkills.length} Skills Listed` : 'Onboarding Active'}</p>
                     <p className="text-[10px] text-slate-400">Verified Capability</p>
                   </div>
                 </div>
@@ -389,7 +333,7 @@ const MENTOR_POOL = [
                 <div className="relative">
                   <div className="absolute left-5 top-6 bottom-6 w-px bg-white/10 hidden sm:block" />
                   <div className="space-y-3">
-                    {(isDemoUser ? (aiSnapshot?.learningPath || []) : [
+                    {(aiSnapshot?.learningPath || [
                       {
                         id: 'step-1',
                         phase: 'Step 1 · Account Onboarding',

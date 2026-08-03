@@ -9,56 +9,7 @@ import TrackTag from '../components/TrackTag';
 import Avatar from '../components/Avatar';
 import RatingInput from '../components/RatingInput';
 
-const DEMO_VERIFIED_PROJECTS = [
-  {
-    id: 'sub-101',
-    work_link: 'https://github.com/example/saas-customer-portal',
-    business_rating: 5,
-    business_feedback: 'Delivered an exceptional customer portal ahead of schedule. The code structure, accessibility, and UI performance exceeded our team’s expectations!',
-    mentor_endorsed: true,
-    mentor_feedback: 'Outstanding technical execution. Vikram demonstrated strong component architecture, error handling, and responsive layout mastery.',
-    created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    project: {
-      title: 'Full-Stack Customer SaaS Analytics Portal',
-      description: 'Built a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints for Nova Labs.',
-      skills_required: ['React', 'TypeScript', 'Node.js', 'Tailwind CSS'],
-      track: { name: 'Tech / Web Development' },
-      business_profile: { company_name: 'Nova Labs' }
-    }
-  },
-  {
-    id: 'sub-102',
-    work_link: 'https://figma.com/@example/spatial-ui-kit',
-    business_rating: 5,
-    business_feedback: 'Created a sleek, modern design system that transformed our product branding. Incredible attention to micro-interactions and dark mode aesthetics.',
-    mentor_endorsed: true,
-    mentor_feedback: 'Strong visual hierarchy, crisp typography tokenization, and excellent component documentation for engineering handoff.',
-    created_at: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-    project: {
-      title: 'Spatial UI Kit & Modern Design System',
-      description: 'Designed a high-contrast dark theme design system with 25+ reusable UI components, color tokens, and interactive prototype flows.',
-      skills_required: ['Figma', 'UI/UX Design', 'Design Systems', 'Prototyping'],
-      track: { name: 'Design / UI-UX' },
-      business_profile: { company_name: 'Nexus Digital' }
-    }
-  },
-  {
-    id: 'sub-103',
-    work_link: 'https://github.com/example/realtime-[#data-pipeline]',
-    business_rating: 5,
-    business_feedback: 'Integrated automated growth loops and telemetry tracking that increased user retention by 22% in the first two weeks.',
-    mentor_endorsed: true,
-    mentor_feedback: 'Verified data pipeline integrity and metric calculation precision. Highly recommended for commercial data roles.',
-    created_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    project: {
-      title: 'Real-Time User Retention Telemetry Engine',
-      description: 'Engineered automated tracking pipelines and retention analytics dashboards for e-commerce performance monitoring.',
-      skills_required: ['Python', 'PostgreSQL', 'Data Analytics', 'Dashboards'],
-      track: { name: 'Data / Analytics' },
-      business_profile: { company_name: 'GrowthMetrics Inc.' }
-    }
-  }
-];
+
 
 export default function Portfolio() {
   const { id } = useParams();
@@ -99,34 +50,24 @@ export default function Portfolio() {
         .not('business_rating', 'is', null)
         .order('created_at', { ascending: false });
 
-      const finalSubmissions = (submissions && submissions.length > 0) ? submissions : DEMO_VERIFIED_PROJECTS;
+      const finalSubmissions = (submissions && submissions.length > 0) ? submissions : [];
 
       setData({
         student: {
-          id: id || profile?.id || 'demo-student-id',
-          full_name: userRow?.full_name || profile?.full_name || 'Vikram Selvan',
-          college_name: studentProfile?.college_name || profile?.college_name || 'PSG College of Technology',
-          year_of_study: studentProfile?.year_of_study || profile?.year_of_study || 3,
-          skills: studentProfile?.skills || profile?.skills || ['React', 'Node.js', 'TypeScript', 'Tailwind CSS', 'PostgreSQL'],
-          bio: studentProfile?.bio || profile?.bio || 'Full-stack web developer passionate about building scalable React applications and cloud backend services.',
-          track: studentProfile?.track || profile?.track || { name: 'Tech / Web Development' },
+          id: id || profile?.id,
+          full_name: userRow?.full_name || profile?.full_name || 'Unknown Student',
+          college_name: studentProfile?.college_name || profile?.college_name || 'Unknown College',
+          year_of_study: studentProfile?.year_of_study || profile?.year_of_study || '',
+          skills: studentProfile?.skills || profile?.skills || [],
+          bio: studentProfile?.bio || profile?.bio || '',
+          track: studentProfile?.track || profile?.track || { name: 'Unassigned Track' },
         },
         submissions: finalSubmissions,
       });
     } catch (err) {
-      // Demo fallback
-      setData({
-        student: {
-          id: id || 'demo-student-id',
-          full_name: profile?.full_name || 'Vikram Selvan',
-          college_name: profile?.college_name || 'PSG College of Technology',
-          year_of_study: profile?.year_of_study || 3,
-          skills: profile?.skills || ['React', 'Node.js', 'TypeScript', 'Tailwind CSS', 'PostgreSQL'],
-          bio: profile?.bio || 'Full-stack web developer passionate about building scalable React applications and cloud backend services.',
-          track: profile?.track || { name: 'Tech / Web Development' },
-        },
-        submissions: DEMO_VERIFIED_PROJECTS,
-      });
+      console.error('Failed to load portfolio:', err);
+      // Removed demo fallback
+      setData(null);
     } finally {
       setLoading(false);
     }

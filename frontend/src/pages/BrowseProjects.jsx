@@ -7,55 +7,24 @@ import SidebarNav from '../components/SidebarNav';
 import BottomTabBar from '../components/BottomTabBar';
 import ProjectCard from '../components/ProjectCard';
 import OfflineBanner from '../components/OfflineBanner';
+import { supabase } from '../lib/supabase';
 
-const DEMO_CATALOG_PROJECTS = [
-  {
-    id: 'proj-1',
-    title: 'Full-Stack Customer SaaS Analytics Portal',
-    description: 'Build a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints for Nova Labs.',
-    skills_required: ['React', 'TypeScript', 'Node.js', 'Tailwind CSS'],
-    deadline: '2026-08-30',
-    status: 'open',
-    track: { name: 'Tech / Web Development' },
-    business_profile: { company_name: 'Nova Labs' },
-  },
-  {
-    id: 'proj-2',
-    title: 'Spatial UI Kit & Modern Design System',
-    description: 'Design a high-contrast dark theme design system with 25+ reusable UI components, color tokens, and interactive prototype flows.',
-    skills_required: ['Figma', 'UI/UX Design', 'Design Systems'],
-    deadline: '2026-09-05',
-    status: 'open',
-    track: { name: 'Design / UI-UX' },
-    business_profile: { company_name: 'Nexus Digital' },
-  },
-  {
-    id: 'proj-3',
-    title: 'Real-Time Telemetry Analytics Engine',
-    description: 'Engineered automated tracking pipelines and retention analytics dashboards for e-commerce performance monitoring.',
-    skills_required: ['Python', 'PostgreSQL', 'Data Analytics'],
-    deadline: '2026-09-12',
-    status: 'open',
-    track: { name: 'Data / Analytics' },
-    business_profile: { company_name: 'GrowthMetrics Inc.' },
-  },
-  {
-    id: 'proj-4',
-    title: 'E-Commerce Growth Loop & SEO Conversion Pipeline',
-    description: 'Structure automated growth experiments, conversion funnels, and organic search indexing pipelines.',
-    skills_required: ['SEO', 'Growth Loops', 'Analytics'],
-    deadline: '2026-09-20',
-    status: 'open',
-    track: { name: 'Marketing / Business' },
-    business_profile: { company_name: 'Aether Digital' },
-  },
-];
+
 
 export default function BrowseProjects() {
   const { profile } = useAuth();
-  const [projects] = useState(DEMO_CATALOG_PROJECTS);
+  const [projects, setProjects] = useState([]);
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    supabase.from('projects')
+      .select('id, title, description, skills_required, deadline, status, track:tracks(name), business_profile:business_profiles!business_id(company_name)')
+      .eq('status', 'open')
+      .then(({ data }) => {
+        if (data) setProjects(data);
+      });
+  }, []);
 
   const filteredProjects = projects.filter(p => {
     const matchesSearch = !search || p.title.toLowerCase().includes(search.toLowerCase()) || p.description.toLowerCase().includes(search.toLowerCase());

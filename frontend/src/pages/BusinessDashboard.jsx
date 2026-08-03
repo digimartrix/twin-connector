@@ -15,57 +15,9 @@ import Modal from '../components/Modal';
 import TrackTag from '../components/TrackTag';
 import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
-import { autoMapBusinessRating } from '../lib/autoDataMapper';
+import { supabase } from '../lib/supabase';
 
-// ── Demo Data ─────────────────────────────────────────────────────────────────
-const INIT_PROJECTS = [
-  {
-    id: 'proj-101',
-    title: 'Full-Stack Customer SaaS Analytics Portal',
-    description: 'Build a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints.',
-    skills_required: ['React', 'TypeScript', 'Node.js'],
-    deadline: '2026-08-30',
-    status: 'open',
-    applicantsCount: 3,
-    track: { name: 'Tech / Web Development' },
-    postedDate: '2026-07-10',
-  },
-  {
-    id: 'proj-102',
-    title: 'Retention Telemetry & Growth Funnel Dashboard',
-    description: 'Design and implement automated retention dashboards for tracking cohort conversion rates.',
-    skills_required: ['Python', 'PostgreSQL', 'Data Analytics'],
-    deadline: '2026-09-15',
-    status: 'open',
-    applicantsCount: 2,
-    track: { name: 'Data / Analytics' },
-    postedDate: '2026-07-15',
-  },
-];
 
-const INIT_SUBMISSIONS = [
-  {
-    id: 'sub-201',
-    studentName: 'Vikram Selvan',
-    studentCollege: 'PSG College of Technology',
-    projectTitle: 'Full-Stack Customer SaaS Analytics Portal',
-    workLink: 'https://github.com/example/saas-customer-portal',
-    submittedAt: '2 days ago',
-    rated: false,
-    rating: null,
-  },
-];
-
-const INIT_ENDORSED = [
-  {
-    id: 'end-301',
-    studentName: 'Arjun Mehta',
-    projectTitle: 'Brand Identity & UI Component Library',
-    rating: 5.0,
-    mentor: 'Priya Krishnan (Google)',
-    date: '2026-07-01',
-  },
-];
 
 const TRACKS = ['Tech / Web Development', 'Design / UI-UX', 'Marketing / Business', 'Data / Analytics'];
 
@@ -73,15 +25,9 @@ export default function BusinessDashboard() {
   const { user, profile } = useAuth();
   const [activeTab, setActiveTab]   = useState('home');
 
-  const [projects, setProjects]     = useState(() => {
-    const saved = localStorage.getItem('tc_biz_projects');
-    return saved ? JSON.parse(saved) : INIT_PROJECTS;
-  });
-  const [submissions, setSubmissions] = useState(() => {
-    const saved = localStorage.getItem('tc_biz_submissions');
-    return saved ? JSON.parse(saved) : INIT_SUBMISSIONS;
-  });
-  const [endorsed]                  = useState(INIT_ENDORSED);
+  const [projects, setProjects]       = useState([]);
+  const [submissions, setSubmissions] = useState([]);
+  const [endorsed, setEndorsed]       = useState([]);
 
   const [showPostModal, setShowPostModal] = useState(false);
   const [showRateModal, setShowRateModal] = useState(null);
@@ -89,37 +35,106 @@ export default function BusinessDashboard() {
   const [form, setForm]                   = useState({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
   const [successMsg, setSuccessMsg]       = useState('');
 
-  useEffect(() => { localStorage.setItem('tc_biz_projects', JSON.stringify(projects)); }, [projects]);
-  useEffect(() => { localStorage.setItem('tc_biz_submissions', JSON.stringify(submissions)); }, [submissions]);
+  useEffect(() => {
+    if (user?.id) {
+      // Fetch this business's projects
+      supabase.from('projects')
+        .select('*, track:tracks(name)')
+        .eq('business_id', user.id)
+        .order('created_at', { ascending: false })
+        .then(({ data }) => {
+          if (data) {
+             setProjects(data.map(p => ({
+               id: p.id,
+               title: p.title,
+               description: p.description,
+               skills_required: p.skills_required || [],
+               deadline: p.deadline,
+               status: p.status,
+               applicantsCount: 0, // Would need aggregate query
+               track: { name: p.track?.name || 'Tech / Web Development' },
+               postedDate: p.created_at ? p.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+             })));
+          }
+        });
+
+      // Fetch submissions for this business
+      supabase.from('submissions')
+        .select(`
+          id, work_link, created_at, business_rating, mentor_endorsed,
+          project:projects!inner(business_id, title),
+          student:users!submissions_student_id_fkey(full_name),
+          student_profile:student_profiles!submissions_student_id_fkey(college_name)
+        `)
+        .eq('project.business_id', user.id)
+        .then(({ data }) => {
+          if (data) {
+             const mappedSubmissions = data.map(s => ({
+                id: s.id,
+                studentName: s.student?.full_name || 'Unknown Student',
+                studentCollege: s.student_profile?.college_name || 'Unknown College',
+                projectTitle: s.project?.title,
+                workLink: s.work_link,
+                submittedAt: s.created_at ? s.created_at.slice(0, 10) : 'Recent',
+                rated: s.business_rating !== null,
+                rating: s.business_rating,
+                endorsed: s.mentor_endorsed,
+                mentor: 'Assigned Mentor', // Would require another join for exact mentor name
+                date: s.created_at ? s.created_at.slice(0, 10) : 'Recent'
+             }));
+             setSubmissions(mappedSubmissions);
+             setEndorsed(mappedSubmissions.filter(s => s.endorsed));
+          }
+        });
+    }
+  }, [user]);
 
   function flash(msg) { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 5000); }
 
-  function handlePostProject(e) {
+  async function handlePostProject(e) {
     e.preventDefault();
-    const newProj = {
-      id: 'proj-' + Date.now(),
+    if(!user?.id) return;
+    
+    // We assume track ID '11111111-0000-0000-0000-000000000001' as default for now 
+    // In a real app we'd look up the track UUID based on form.track
+    
+    const { data, error } = await supabase.from('projects').insert([{
+      business_id: user.id,
+      track_id: '11111111-0000-0000-0000-000000000001',
       title: form.title,
       description: form.description,
       skills_required: form.skills.split(',').map(s => s.trim()).filter(Boolean),
       deadline: form.deadline || '2026-10-01',
       status: 'open',
-      applicantsCount: 0,
-      track: { name: form.track },
-      postedDate: new Date().toISOString().slice(0, 10),
-    };
-    setProjects(prev => [newProj, ...prev]);
+    }]).select('*, track:tracks(name)');
+
+    if (data && data.length > 0) {
+      const p = data[0];
+      setProjects(prev => [{
+         id: p.id,
+         title: p.title,
+         description: p.description,
+         skills_required: p.skills_required || [],
+         deadline: p.deadline,
+         status: p.status,
+         applicantsCount: 0,
+         track: { name: form.track },
+         postedDate: new Date().toISOString().slice(0, 10),
+      }, ...prev]);
+    }
+
     setShowPostModal(false);
     setForm({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
     flash('✅ Project posted! Students and their mentors have been notified.');
   }
 
-  function handleRateSubmission(subId) {
-    autoMapBusinessRating(subId, rateVal);
+  async function handleRateSubmission(subId) {
+    await supabase.from('submissions').update({ business_rating: rateVal }).eq('id', subId);
     setSubmissions(prev => prev.map(s =>
       s.id === subId ? { ...s, rated: true, rating: rateVal } : s
     ));
     setShowRateModal(null);
-    flash(`✅ You gave ${rateVal}⭐ stars! Deliverable rating auto-mapped to student mentor Priya Krishnan for final endorsement.`);
+    flash(`✅ You gave ${rateVal}⭐ stars! Deliverable rating auto-mapped to the student's mentor for final endorsement.`);
   }
 
   const pendingReviews = submissions.filter(s => !s.rated);

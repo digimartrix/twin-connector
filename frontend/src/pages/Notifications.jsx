@@ -9,39 +9,15 @@ import NotificationItem from '../components/NotificationItem';
 import EmptyState from '../components/EmptyState';
 import OfflineBanner from '../components/OfflineBanner';
 
-const DEMO_NOTIFICATIONS = [
-  {
-    id: '1',
-    type: 'mentor_assigned',
-    message: 'Mentor Priya Krishnan assigned! Check your workspace.',
-    read: false,
-    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    whatsapp_link: 'https://wa.me/?text=Hi',
-  },
-  {
-    id: '2',
-    type: 'application_accepted',
-    message: 'Nova Labs accepted your application for "Full-Stack Customer Portal". Submit your deliverable when ready.',
-    read: true,
-    created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-    whatsapp_link: 'https://wa.me/?text=Hi',
-  },
-  {
-    id: '3',
-    type: 'submission_rated',
-    message: 'Your project deliverable has been rated 5.0★ and dual-endorsed! Check your public record.',
-    read: true,
-    created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-    whatsapp_link: 'https://wa.me/?text=Hi',
-  },
-];
+
 
 export default function Notifications() {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
-    setNotifications(DEMO_NOTIFICATIONS);
+    // In the future: Fetch notifications from Supabase
+    setNotifications([]);
   }, []);
 
   const unreadCount = notifications.filter(n => !n.read).length;

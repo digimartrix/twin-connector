@@ -14,158 +14,12 @@ import OfflineBanner from '../components/OfflineBanner';
 import SidebarNav from '../components/SidebarNav';
 import BottomTabBar from '../components/BottomTabBar';
 import {
-  batchAutoMatch,
   getConfidenceColor,
   getConfidenceLabel,
 } from '../lib/mentorMatchingEngine';
+import { supabase } from '../lib/supabase';
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  DEMO DATA — Mentor Pool (rich profiles so the algorithm has data to work with)
-// ─────────────────────────────────────────────────────────────────────────────
-const MENTOR_POOL = [
-  {
-    id: 'mentor-1',
-    full_name: 'Priya Krishnan',
-    company: 'Google',
-    designation: 'Staff Software Engineer',
-    tracks: ['Tech / Web Development'],
-    skills: ['React', 'TypeScript', 'Node.js', 'Python', 'System Design', 'Kubernetes'],
-    expertise: 'Full-stack web engineering, tech leadership, distributed systems',
-    bio: 'Staff SWE at Google with 9 years in web development and software architecture.',
-    currentStudentCount: 1,
-    totalStudentsMentored: 6,
-    totalEndorsementsGiven: 5,
-    verified: true,
-  },
-  {
-    id: 'mentor-2',
-    full_name: 'Suresh Iyer',
-    company: 'Adobe',
-    designation: 'Principal Product Designer',
-    tracks: ['Design / UI-UX'],
-    skills: ['Figma', 'Adobe XD', 'Design Systems', 'User Research', 'Prototyping', 'CSS'],
-    expertise: 'Product design, UI systems, accessibility, design thinking',
-    bio: 'Principal designer at Adobe specialising in design systems and UX research.',
-    currentStudentCount: 0,
-    totalStudentsMentored: 4,
-    totalEndorsementsGiven: 4,
-    verified: true,
-  },
-  {
-    id: 'mentor-3',
-    full_name: 'Aishwarya Nair',
-    company: 'Razorpay',
-    designation: 'Senior Data Scientist',
-    tracks: ['Data / Analytics'],
-    skills: ['Python', 'Machine Learning', 'SQL', 'Tableau', 'Statistics', 'TensorFlow'],
-    expertise: 'Data science, ML model deployment, analytics dashboards',
-    bio: 'Data scientist at Razorpay building fraud detection and analytics systems.',
-    currentStudentCount: 2,
-    totalStudentsMentored: 5,
-    totalEndorsementsGiven: 4,
-    verified: true,
-  },
-  {
-    id: 'mentor-4',
-    full_name: 'Karthik Rajan',
-    company: 'Freshworks',
-    designation: 'Growth Marketing Lead',
-    tracks: ['Marketing / Business'],
-    skills: ['SEO', 'Content Strategy', 'Google Analytics', 'Email Marketing', 'Copywriting', 'HubSpot'],
-    expertise: 'B2B growth marketing, SaaS content strategy, digital campaigns',
-    bio: 'Growth marketing lead at Freshworks driving demand generation and pipeline.',
-    currentStudentCount: 1,
-    totalStudentsMentored: 3,
-    totalEndorsementsGiven: 3,
-    verified: true,
-  },
-  {
-    id: 'mentor-5',
-    full_name: 'Divya Menon',
-    company: 'Microsoft',
-    designation: 'Engineering Manager',
-    tracks: ['Tech / Web Development', 'Data / Analytics'],
-    skills: ['React', 'Azure', 'Python', 'Data Pipelines', 'Leadership', 'TypeScript'],
-    expertise: 'Cloud engineering, data engineering, engineering management',
-    bio: 'Engineering manager at Microsoft leading a team of 12 across cloud and data.',
-    currentStudentCount: 0,
-    totalStudentsMentored: 8,
-    totalEndorsementsGiven: 7,
-    verified: true,
-  },
-];
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  DEMO DATA — Students waiting for a mentor match
-// ─────────────────────────────────────────────────────────────────────────────
-const INIT_UNMATCHED_STUDENTS = [
-  {
-    id: 'stu-new-1',
-    full_name: 'Rahul Nair',
-    email: 'rahul@college.in',
-    college: 'Anna University',
-    track: 'Tech / Web Development',
-    skills: ['React', 'JavaScript', 'Node.js', 'MongoDB'],
-    year: '3rd Year',
-    appliedDate: 'Today',
-  },
-  {
-    id: 'stu-new-2',
-    full_name: 'Meera Kapoor',
-    email: 'meera@design.in',
-    college: 'NIFT Mumbai',
-    track: 'Design / UI-UX',
-    skills: ['Figma', 'User Research', 'Prototyping'],
-    year: '2nd Year',
-    appliedDate: 'Yesterday',
-  },
-  {
-    id: 'stu-new-3',
-    full_name: 'Arun Sharma',
-    email: 'arun@bits.in',
-    college: 'BITS Pilani',
-    track: 'Data / Analytics',
-    skills: ['Python', 'Machine Learning', 'SQL', 'Pandas'],
-    year: '4th Year',
-    appliedDate: '2 days ago',
-  },
-  {
-    id: 'stu-new-4',
-    full_name: 'Sneha Patel',
-    email: 'sneha@iim.in',
-    college: 'IIM Ahmedabad',
-    track: 'Marketing / Business',
-    skills: ['SEO', 'Content Writing', 'Social Media'],
-    year: '2nd Year MBA',
-    appliedDate: '3 days ago',
-  },
-];
-
-const INIT_PENDING_MENTORS = [
-  {
-    id: 'mv-1',
-    full_name: 'Siddharth Varma',
-    company: 'Microsoft',
-    designation: 'Principal Software Architect',
-    email: 'sid@microsoft.com',
-    linkedin: 'linkedin.com/in/sidvarma',
-    tracks: ['Tech / Web Development'],
-    skills: ['Java', 'Kubernetes', 'System Design', 'AWS'],
-    appliedDate: '3 days ago',
-  },
-];
-
-const INIT_PENDING_BIZ = [
-  {
-    id: 'bv-1',
-    company_name: 'Aether Cloud AI',
-    industry: 'Enterprise SaaS',
-    location: 'Bengaluru',
-    contact: 'aether@aethercloud.ai',
-    website: 'aethercloud.ai',
-    appliedDate: '2 days ago',
-  },
-];
 
 const PLATFORM_STATS = [
   { label: 'Total Students', value: 142, icon: '🎓', color: '#0052FF' },
@@ -387,33 +241,71 @@ export default function AdminDashboard() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
 
-  const [unmatchedStudents, setUnmatchedStudents] = useState(() => {
-    const s = localStorage.getItem('tc_admin_unmatched');
-    return s ? JSON.parse(s) : INIT_UNMATCHED_STUDENTS;
-  });
+  const [unmatchedStudents, setUnmatchedStudents] = useState([]);
   const [matchResults, setMatchResults] = useState([]);
-  const [approvedMatches, setApprovedMatches] = useState(() => {
-    const s = localStorage.getItem('tc_admin_approved');
-    return s ? JSON.parse(s) : [];
-  });
-  const [pendingMentors, setPendingMentors] = useState(() => {
-    const s = localStorage.getItem('tc_admin_mentors');
-    return s ? JSON.parse(s) : INIT_PENDING_MENTORS;
-  });
-  const [pendingBiz, setPendingBiz] = useState(() => {
-    const s = localStorage.getItem('tc_admin_biz');
-    return s ? JSON.parse(s) : INIT_PENDING_BIZ;
-  });
+  const [approvedMatches, setApprovedMatches] = useState([]);
+  const [pendingMentors, setPendingMentors] = useState([]);
+  const [pendingBiz, setPendingBiz] = useState([]);
+  const [mentorPool, setMentorPool] = useState([]);
 
   const [isRunning, setIsRunning]   = useState(false);
   const [ranAt, setRanAt]           = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Persist state
-  useEffect(() => { localStorage.setItem('tc_admin_unmatched', JSON.stringify(unmatchedStudents)); }, [unmatchedStudents]);
-  useEffect(() => { localStorage.setItem('tc_admin_approved', JSON.stringify(approvedMatches)); }, [approvedMatches]);
-  useEffect(() => { localStorage.setItem('tc_admin_mentors', JSON.stringify(pendingMentors)); }, [pendingMentors]);
-  useEffect(() => { localStorage.setItem('tc_admin_biz', JSON.stringify(pendingBiz)); }, [pendingBiz]);
+  // Fetch real data on load
+  useEffect(() => {
+    async function fetchData() {
+      // 1. Mentors
+      const { data: mentorsData } = await supabase.from('users').select(`
+        id, full_name, role, status,
+        mentor_profiles(*)
+      `).eq('role', 'mentor').eq('status', 'active');
+      
+      if (mentorsData) {
+        setMentorPool(mentorsData.map(m => {
+          const prof = m.mentor_profiles?.[0] || {};
+          return {
+            id: m.id,
+            full_name: m.full_name,
+            company: prof.company || 'Unknown',
+            designation: prof.designation || 'Mentor',
+            tracks: ['Tech / Web Development'], // Need dynamic tracks
+            skills: ['React', 'Node.js', 'System Design'], // Need dynamic skills
+            currentStudentCount: 0,
+            verified: prof.verified || false
+          };
+        }));
+      }
+
+      // 2. Unmatched Students
+      const { data: studentsData } = await supabase.from('users').select(`
+        id, full_name, email,
+        student_profiles(college_name, year_of_study, skills)
+      `).eq('role', 'student').eq('status', 'active');
+      
+      if (studentsData) {
+        // Find those who DO NOT have an active mentorship
+        const { data: activeMentorships } = await supabase.from('mentorships').select('student_id').eq('status', 'active');
+        const activeIds = activeMentorships?.map(m => m.student_id) || [];
+        
+        const unmatched = studentsData.filter(s => !activeIds.includes(s.id)).map(s => {
+          const prof = s.student_profiles?.[0] || {};
+          return {
+            id: s.id,
+            full_name: s.full_name,
+            email: s.email,
+            college: prof.college_name || 'Unknown',
+            track: 'Tech / Web Development',
+            skills: prof.skills || [],
+            year: prof.year_of_study ? prof.year_of_study + ' Year' : '',
+            appliedDate: 'Recent'
+          };
+        });
+        setUnmatchedStudents(unmatched);
+      }
+    }
+    fetchData();
+  }, []);
 
   function flash(msg) { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 5000); }
 
@@ -427,7 +319,7 @@ export default function AdminDashboard() {
 
     // Simulate a brief "computing" delay for UX
     setTimeout(() => {
-      const results = batchAutoMatch(unmatchedStudents, MENTOR_POOL);
+      const results = batchAutoMatch(unmatchedStudents, mentorPool);
       setMatchResults(results);
       setRanAt(new Date().toLocaleTimeString());
       setIsRunning(false);
@@ -446,33 +338,31 @@ export default function AdminDashboard() {
   // ── Approve a match ─────────────────────────────────────────────────────────
   function handleApprove(result) {
     const { student, bestMatch } = result;
-    const newApproval = {
-      id: `match-${Date.now()}`,
-      studentName: student.full_name,
-      studentCollege: student.college,
-      studentTrack: student.track,
-      mentorName: bestMatch.mentor.full_name,
-      mentorCompany: bestMatch.mentor.company,
-      mentorDesignation: bestMatch.mentor.designation,
-      confidenceScore: bestMatch.confidenceScore,
-      approvedAt: new Date().toISOString(),
-    };
-
-    setApprovedMatches(prev => [newApproval, ...prev]);
-    setUnmatchedStudents(prev => prev.filter(s => s.id !== student.id));
-    setMatchResults(prev => prev.filter(r => r.student.id !== student.id));
-
-    // Also save to a global key so StudentDashboard can read it
-    const globalMatches = JSON.parse(localStorage.getItem('tc_all_mentor_assignments') || '{}');
-    globalMatches[student.id] = {
-      mentor_name: bestMatch.mentor.full_name,
-      mentor_company: bestMatch.mentor.company,
-      mentor_designation: bestMatch.mentor.designation,
-      confidence: bestMatch.confidenceScore,
-    };
-    localStorage.setItem('tc_all_mentor_assignments', JSON.stringify(globalMatches));
-
-    flash(`✅ Match approved! ${student.full_name} is now connected to ${bestMatch.mentor.full_name} at ${bestMatch.mentor.company}.`);
+    const { mentor } = bestMatch;
+    
+    // Create new mentorship via Supabase
+    supabase.from('mentorships').insert([{
+      student_id: student.id,
+      mentor_id: mentor.id,
+      track_id: '11111111-0000-0000-0000-000000000001',
+      status: 'active'
+    }]).then(() => {
+      const newApproval = {
+        id: `match-${Date.now()}`,
+        studentName: student.full_name,
+        studentCollege: student.college,
+        studentTrack: student.track,
+        mentorName: mentor.full_name,
+        mentorCompany: mentor.company,
+        mentorDesignation: mentor.designation,
+        confidenceScore: bestMatch.confidenceScore,
+        approvedAt: new Date().toISOString(),
+      };
+      setApprovedMatches(prev => [newApproval, ...prev]);
+      setUnmatchedStudents(prev => prev.filter(s => s.id !== student.id));
+      setMatchResults(prev => prev.filter(r => r.student.id !== student.id));
+      flash(`✅ Match approved! ${student.full_name} is now connected to ${mentor.full_name} at ${mentor.company}.`);
+    });
   }
 
   // ── Skip a match ────────────────────────────────────────────────────────────

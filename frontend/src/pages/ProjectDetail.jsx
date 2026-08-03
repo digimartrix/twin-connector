@@ -10,40 +10,9 @@ import Button from '../components/Button';
 import Modal from '../components/Modal';
 import TrackTag from '../components/TrackTag';
 import OfflineBanner from '../components/OfflineBanner';
-import { autoMapProjectSubmission } from '../lib/autoDataMapper';
+import { supabase } from '../lib/supabase';
 
-const DEMO_PROJECT_DETAILS = {
-  'proj-1': {
-    id: 'proj-1',
-    title: 'Full-Stack Customer SaaS Analytics Portal',
-    description: 'Build a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints for Nova Labs. Deliverables include a working React frontend dashboard, Express backend routes, and database schema.',
-    skills_required: ['React', 'TypeScript', 'Node.js', 'Tailwind CSS', 'PostgreSQL'],
-    deadline: '2026-08-30',
-    status: 'open',
-    track: { name: 'Tech / Web Development' },
-    business_profile: { company_name: 'Nova Labs', website: 'https://novalabs.example.com', verified: true }
-  },
-  'proj-2': {
-    id: 'proj-2',
-    title: 'Spatial UI Kit & Modern Design System',
-    description: 'Design a high-contrast dark theme design system with 25+ reusable UI components, color tokens, and interactive prototype flows in Figma.',
-    skills_required: ['Figma', 'UI/UX Design', 'Design Systems', 'Prototyping'],
-    deadline: '2026-09-05',
-    status: 'open',
-    track: { name: 'Design / UI-UX' },
-    business_profile: { company_name: 'Nexus Digital', website: 'https://nexus.example.com', verified: true }
-  },
-  'proj-3': {
-    id: 'proj-3',
-    title: 'Real-Time Telemetry Analytics Engine',
-    description: 'Engineered automated tracking pipelines and retention analytics dashboards for e-commerce performance monitoring.',
-    skills_required: ['Python', 'PostgreSQL', 'Data Analytics', 'Dashboards'],
-    deadline: '2026-09-12',
-    status: 'open',
-    track: { name: 'Data / Analytics' },
-    business_profile: { company_name: 'GrowthMetrics Inc.', website: 'https://growthmetrics.example.com', verified: true }
-  }
-};
+
 
 export default function ProjectDetail() {
   const { id } = useParams();
@@ -53,26 +22,50 @@ export default function ProjectDetail() {
   const [workLink,   setWorkLink]   = useState('https://github.com/example/my-project-deliverable');
   const [applied,    setApplied]    = useState(false);
 
-  const proj = DEMO_PROJECT_DETAILS[id] || DEMO_PROJECT_DETAILS['proj-1'];
+  const [proj, setProj] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
 
-  function handleApplySubmit(e) {
+  React.useEffect(() => {
+    async function loadProject() {
+      if (!id) return;
+      try {
+        const { data, error } = await supabase.from('projects').select(`
+          id, title, description, skills_required, deadline, status,
+          track:tracks(name),
+          business_profile:business_profiles!business_id(company_name, website, verified)
+        `).eq('id', id).single();
+        
+        if (data) setProj(data);
+      } catch (err) {
+        console.error('Failed to load project details:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadProject();
+  }, [id]);
+
+  async function handleApplySubmit(e) {
     e.preventDefault();
+    if (!user?.id || !proj?.id) return;
 
-    // AUTO-MAP WORK SUBMISSION ACROSS ALL ROLES INSTANTLY
-    autoMapProjectSubmission({
-      student: {
-        id: user?.id || 'demo-student-id',
-        full_name: profile?.full_name || user?.full_name || 'Vikram Selvan',
-        college_name: profile?.college_name || 'PSG College of Technology',
-        track: profile?.track || { name: 'Tech / Web Development' },
-      },
-      project: proj,
-      workLink: workLink || 'https://github.com/example/my-project-deliverable',
-      coverNote,
-    });
+    // INSERT REAL SUBMISSION INTO SUPABASE
+    await supabase.from('submissions').insert([{
+      project_id: proj.id,
+      student_id: user.id,
+      work_link: workLink,
+    }]);
 
     setApplied(true);
     setApplyModal(false);
+  }
+
+  if (loading) {
+    return <div className="min-h-screen bg-[#070C18] flex items-center justify-center"><div className="w-10 h-10 border-2 border-[#00C49F] border-t-transparent rounded-full animate-spin" /></div>;
+  }
+  
+  if (!proj) {
+    return <div className="min-h-screen bg-[#070C18] flex flex-col items-center justify-center text-white p-8 text-center"><h1 className="text-2xl font-bold mb-4">Project Not Found</h1><Link to="/dashboard" className="text-[#00C49F]">Go to Dashboard</Link></div>;
   }
 
   return (
@@ -133,8 +126,8 @@ export default function ProjectDetail() {
                   When you submit work here, Twin Connect automatically routes your deliverable to:
                 </p>
                 <ul className="list-disc list-inside text-[11px] text-slate-300 space-y-0.5 ml-1">
-                  <li><strong>Company Manager ({proj.business_profile.company_name})</strong> — for star rating & client review</li>
-                  <li><strong>Your Industry Mentor (Priya Krishnan)</strong> — for code review & portfolio endorsement</li>
+                  <li><strong>Company Manager ({proj.business_profile?.company_name})</strong> — for star rating & client review</li>
+                  <li><strong>Your Assigned Mentor</strong> — for code review & portfolio endorsement</li>
                 </ul>
               </div>
 

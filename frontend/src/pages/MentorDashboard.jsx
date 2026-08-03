@@ -14,43 +14,9 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
 import TrackTag from '../components/TrackTag';
-import { autoMapMentorEndorsement } from '../lib/autoDataMapper';
+import { supabase } from '../lib/supabase';
 
 // ── Demo Data (simulating real students assigned to this mentor) ──────────────
-const INIT_STUDENTS = [
-  {
-    id: 'st-1',
-    full_name: 'Vikram Selvan',
-    college: 'PSG College of Technology',
-    track: 'Tech / Web Development',
-    phone: '+919876543210',
-    year: '3rd Year',
-    goalsTotal: 4,
-    goalsDone: 3,
-    activeProject: 'Full-Stack Customer SaaS Analytics Portal',
-    projectClient: 'Nova Labs',
-    submittedWork: true,
-    workLink: 'https://github.com/example/saas-portal',
-    clientRating: 5.0,
-    endorsed: false,
-  },
-  {
-    id: 'st-2',
-    full_name: 'Ananya Ramesh',
-    college: 'NIFT Chennai',
-    track: 'Design / UI-UX',
-    phone: '+919812399999',
-    year: '2nd Year',
-    goalsTotal: 3,
-    goalsDone: 1,
-    activeProject: 'Spatial UI Kit & Modern Design System',
-    projectClient: 'Nexus Digital',
-    submittedWork: false,
-    workLink: null,
-    clientRating: null,
-    endorsed: false,
-  },
-];
 
 const ACTIVITY_FEED = [
   { id: 'a1', icon: '✅', text: 'Vikram submitted work for Nova Labs project', time: '2 hours ago', type: 'submit' },
@@ -69,21 +35,60 @@ const MENTOR_TIPS = [
 export default function MentorDashboard() {
   const { user } = useAuth();
   const [activeTab, setActiveTab]   = useState('home');
-  const [students, setStudents]     = useState(() => {
-    const saved = localStorage.getItem('tc_mentor_students');
-    return saved ? JSON.parse(saved) : INIT_STUDENTS;
-  });
+  const [students, setStudents]     = useState([]);
   const [successMsg, setSuccessMsg] = useState('');
   const [tipIdx]                    = useState(Math.floor(Math.random() * MENTOR_TIPS.length));
 
   useEffect(() => {
-    localStorage.setItem('tc_mentor_students', JSON.stringify(students));
-  }, [students]);
+    if (user?.id) {
+      supabase.from('mentorships')
+        .select(`
+          id, student_id, track_id, status,
+          student:users!mentorships_student_id_fkey(full_name, email, phone),
+          student_profile:student_profiles!mentorships_student_id_fkey(college_name, year_of_study),
+          submissions!submissions_student_id_fkey(*, project:projects(title, business_profile:business_profiles(company_name))),
+          mentor_goals!mentor_goals_mentorship_id_fkey(*)
+        `)
+        .eq('mentor_id', user.id)
+        .then(({ data }) => {
+          if (data) {
+             const mappedStudents = data.map(m => {
+                const total = m.mentor_goals ? m.mentor_goals.length : 0;
+                const done = m.mentor_goals ? m.mentor_goals.filter(g => g.status === 'done').length : 0;
+                // Get the most recent submission if any
+                const latestSubmission = (m.submissions && m.submissions.length > 0) ? m.submissions[0] : null;
 
-  function endorseStudent(id) {
-    autoMapMentorEndorsement(id);
-    setStudents(prev => prev.map(s => s.id === id ? { ...s, endorsed: true } : s));
-    flash('✅ You endorsed this student\'s work! Dual-verified badge automatically generated on their public portfolio.');
+                return {
+                   id: m.student_id,
+                   full_name: m.student?.full_name || 'Unknown Student',
+                   college: m.student_profile?.college_name || '',
+                   track: 'Track Specialization',
+                   phone: m.student?.phone || '',
+                   year: m.student_profile?.year_of_study ? m.student_profile.year_of_study + ' Year' : '',
+                   goalsTotal: total,
+                   goalsDone: done,
+                   activeProject: latestSubmission?.project?.title || 'No active submission',
+                   projectClient: latestSubmission?.project?.business_profile?.company_name || 'N/A',
+                   submittedWork: !!latestSubmission,
+                   workLink: latestSubmission ? latestSubmission.repo_link : null,
+                   clientRating: latestSubmission ? latestSubmission.client_rating : null,
+                   endorsed: latestSubmission ? latestSubmission.mentor_endorsed : false,
+                   submission_id: latestSubmission ? latestSubmission.id : null,
+                };
+             });
+             setStudents(mappedStudents);
+          }
+        });
+    }
+  }, [user]);
+
+  async function endorseStudent(student_id) {
+    const student = students.find(s => s.id === student_id);
+    if(student && student.submission_id) {
+        await supabase.from('submissions').update({ mentor_endorsed: true }).eq('id', student.submission_id);
+        setStudents(prev => prev.map(s => s.id === student_id ? { ...s, endorsed: true } : s));
+        flash('✅ You endorsed this student\'s work! Dual-verified badge automatically generated on their public portfolio.');
+    }
   }
 
   function flash(msg) {

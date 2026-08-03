@@ -4,24 +4,29 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Button from '../components/Button';
 import { Code, Palette, TrendingUp, BarChart3, Check } from 'lucide-react';
-
-const DEMO_TRACKS = [
-  { id: '11111111-1111-1111-1111-111111111111', name: 'Tech / Web Development', desc: 'Build production web applications, micro-services, and cloud backend APIs.', icon: Code, accent: '#0052FF' },
-  { id: '22222222-2222-2222-2222-222222222222', name: 'Design / UI-UX', desc: 'Craft modern spatial user experiences, design systems, and prototypes.', icon: Palette, accent: '#00C49F' },
-  { id: '33333333-3333-3333-3333-333333333333', name: 'Marketing / Business', desc: 'Scale real startups through performance campaigns and growth loops.', icon: TrendingUp, accent: '#FF9F1C' },
-  { id: '44444444-4444-4444-4444-444444444444', name: 'Data / Analytics', desc: 'Extract quantitative insights, real-time dashboards, and metric models.', icon: BarChart3, accent: '#8B5CF6' },
-];
+import { supabase } from '../lib/supabase';
 
 export default function TrackSelection() {
   const { updateProfile } = useAuth();
   const navigate = useNavigate();
-  const [selected, setSelected] = useState(DEMO_TRACKS[0].id);
+  const [tracks, setTracks] = useState([]);
+  const [selected, setSelected] = useState(null);
+
+  React.useEffect(() => {
+    supabase.from('tracks').select('*').then(({ data }) => {
+      if (data && data.length > 0) {
+        setTracks(data);
+        setSelected(data[0].id);
+      }
+    });
+  }, []);
 
   function handleContinue() {
-    const trk = DEMO_TRACKS.find(t => t.id === selected) || DEMO_TRACKS[0];
+    if (!selected) return;
+    const trk = tracks.find(t => t.id === selected) || tracks[0];
     updateProfile({
       track_id: trk.id,
-      track: { name: trk.name, accent_hex: trk.accent },
+      track: { name: trk.name, accent_hex: trk.accent_hex },
     });
     navigate('/dashboard');
   }
@@ -40,8 +45,9 @@ export default function TrackSelection() {
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4 mb-8">
-          {DEMO_TRACKS.map(track => {
-            const Icon = track.icon;
+          {tracks.map((track, i) => {
+            const icons = [Code, Palette, TrendingUp, BarChart3];
+            const Icon = icons[i % icons.length];
             const isSel = selected === track.id;
             return (
               <div
@@ -57,7 +63,7 @@ export default function TrackSelection() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: `${track.accent}20`, color: track.accent }}>
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: `${track.accent_hex}20`, color: track.accent_hex }}>
                       <Icon size={20} />
                     </div>
                     {isSel && (
@@ -68,7 +74,7 @@ export default function TrackSelection() {
                   </div>
 
                   <h3 className="text-base font-bold text-white mb-1.5">{track.name}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{track.desc}</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">{track.description}</p>
                 </div>
               </div>
             );
