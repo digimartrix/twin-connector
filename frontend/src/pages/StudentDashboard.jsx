@@ -26,6 +26,8 @@ import OfflineBanner from '../components/OfflineBanner';
 import logoImg from '../assets/logo.png';
 import { autoMapMentorForStudent, getMasterState } from '../lib/autoDataMapper';
 
+import OnboardingSurveyModal from '../components/OnboardingSurveyModal';
+
 const DEMO_MENTOR = {
   id: 'demo-mentor-id',
   full_name: 'Priya Krishnan',
@@ -81,131 +83,77 @@ const DEMO_PROJECTS = [
   },
 ];
 
-const DEMO_VERIFIED_PROJECTS = [
-  {
-    id: 'sub-101',
-    work_link: 'https://github.com/example/saas-customer-portal',
-    business_rating: 5,
-    business_feedback: 'Delivered an exceptional customer portal ahead of schedule. The code structure, accessibility, and UI performance exceeded our team’s expectations!',
-    mentor_endorsed: true,
-    mentor_feedback: 'Outstanding technical execution. Vikram demonstrated strong component architecture, error handling, and responsive layout mastery.',
-    created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    project: {
-      title: 'Full-Stack Customer SaaS Analytics Portal',
-      description: 'Built a real-time customer analytics portal with responsive dark layout, metric charts, and secure API endpoints for Nova Labs.',
-      skills_required: ['React', 'TypeScript', 'Node.js', 'Tailwind CSS'],
-      track: { name: 'Tech / Web Development' },
-      business_profile: { company_name: 'Nova Labs' }
-    }
-  },
-  {
-    id: 'sub-102',
-    work_link: 'https://figma.com/@example/spatial-ui-kit',
-    business_rating: 5,
-    business_feedback: 'Created a sleek, modern design system that transformed our product branding. Incredible attention to micro-interactions and dark mode aesthetics.',
-    mentor_endorsed: true,
-    mentor_feedback: 'Strong visual hierarchy, crisp typography tokenization, and excellent component documentation for engineering handoff.',
-    created_at: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-    project: {
-      title: 'Spatial UI Kit & Modern Design System',
-      description: 'Designed a high-contrast dark theme design system with 25+ reusable UI components, color tokens, and interactive prototype flows.',
-      skills_required: ['Figma', 'UI/UX Design', 'Design Systems', 'Prototyping'],
-      track: { name: 'Design / UI-UX' },
-      business_profile: { company_name: 'Nexus Digital' }
-    }
-  },
-  {
-    id: 'sub-103',
-    work_link: 'https://github.com/example/realtime-data-pipeline',
-    business_rating: 5,
-    business_feedback: 'Integrated automated growth loops and telemetry tracking that increased user retention by 22% in the first two weeks.',
-    mentor_endorsed: true,
-    mentor_feedback: 'Verified data pipeline integrity and metric calculation precision. Highly recommended for commercial data roles.',
-    created_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    project: {
-      title: 'Real-Time User Retention Telemetry Engine',
-      description: 'Engineered automated tracking pipelines and retention analytics dashboards for e-commerce performance monitoring.',
-      skills_required: ['Python', 'PostgreSQL', 'Data Analytics', 'Dashboards'],
-      track: { name: 'Data / Analytics' },
-      business_profile: { company_name: 'GrowthMetrics Inc.' }
-    }
-  }
-];
-
-// DEMO MENTOR POOL for AI Matching
-const DEMO_MENTOR_POOL = [
-  {
-    id: 'demo-mentor-id',
-    full_name: 'Priya Krishnan',
-    email: 'priya@mentor.in',
-    company: 'Google',
-    designation: 'Staff Software Engineer',
-    years_experience: 8,
-    expertise_domains: ['React', 'System Architecture', 'Node.js', 'TypeScript', 'REST API', 'Career Mentorship'],
-    availability_hours: '4 hours / week',
-    verified: true,
-  },
-  {
-    id: 'mentor-2',
-    full_name: 'Arun Venkat',
-    email: 'arun@mentor.in',
-    company: 'Amazon',
-    designation: 'Principal Engineer',
-    years_experience: 12,
-    expertise_domains: ['AWS', 'Docker', 'GraphQL', 'PostgreSQL', 'System Design'],
-    availability_hours: '3 hours / week',
-    verified: true,
-  },
-  {
-    id: 'mentor-3',
-    full_name: 'Sneha Iyer',
-    email: 'sneha@mentor.in',
-    company: 'Stripe',
-    designation: 'Senior UX Lead',
-    years_experience: 7,
-    expertise_domains: ['Figma', 'Design Systems', 'Accessibility', 'User Research'],
-    availability_hours: '5 hours / week',
-    verified: true,
-  },
-];
-
 export default function StudentDashboard() {
   const { user, profile, updateProfile, signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // Determine if this is a legacy demo account or a new real user
+  const isDemoUser = user?.id === 'demo-student-id' || user?.email === 'vikram@college.in';
+
   // Active dashboard view tab
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'overview');
 
-  const [mentor,        setMentor]        = useState(DEMO_MENTOR);
-  const [mentorProfile, setMentorProfile] = useState(DEMO_MENTOR_PROFILE);
-  const [goals,         setGoals]         = useState(DEMO_GOALS);
-  const [projects,      setProjects]      = useState(DEMO_PROJECTS);
-  const [search,        setSearch]        = useState('');
+  // Survey modal state for new users
+  const [showSurvey, setShowSurvey] = useState(() => {
+    if (isDemoUser) return false;
+    return !profile?.has_completed_onboarding;
+  });
+
+  const [mentor, setMentor] = useState(() => isDemoUser ? DEMO_MENTOR : null);
+  const [mentorProfile, setMentorProfile] = useState(() => isDemoUser ? DEMO_MENTOR_PROFILE : null);
+  const [goals, setGoals] = useState(() => isDemoUser ? DEMO_GOALS : []);
+  const [newGoalTitle, setNewGoalTitle] = useState('');
+  const [projects, setProjects] = useState(DEMO_PROJECTS);
+  const [search, setSearch] = useState('');
   const [selectedTrack, setSelectedTrack] = useState(null);
 
   // Profile Edit State
-  const [profName,    setProfName]    = useState(user?.full_name || profile?.full_name || 'Vikram Selvan');
-  const [profPhone,   setProfPhone]   = useState(user?.phone || profile?.phone || '+91 98765 43210');
-  const [profCollege, setProfCollege] = useState(profile?.college_name || 'PSG College of Technology');
-  const [profBio,     setProfBio]     = useState(profile?.bio || 'Full-stack web developer building dual-verified commercial applications.');
-  const [profSkills,  setProfSkills]  = useState(profile?.skills || ['React', 'Node.js', 'TypeScript', 'Tailwind CSS']);
-  const [newSkill,    setNewSkill]    = useState('');
-  const [profSaved,   setProfSaved]   = useState(false);
+  const [profName, setProfName] = useState(user?.full_name || profile?.full_name || 'Talent User');
+  const [profPhone, setProfPhone] = useState(user?.phone || profile?.phone || '');
+  const [profCollege, setProfCollege] = useState(profile?.college_name || 'University / College');
+  const [profBio, setProfBio] = useState(profile?.bio || 'Building dual-verified commercial project portfolio.');
+  const [profSkills, setProfSkills] = useState(profile?.skills || (isDemoUser ? ['React', 'Node.js', 'TypeScript', 'Tailwind CSS'] : []));
+  const [newSkill, setNewSkill] = useState('');
+  const [profSaved, setProfSaved] = useState(false);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     if (tabParam) setActiveTab(tabParam);
 
-    // AUTO-MAP BEST MENTOR FOR THIS STUDENT
-    const mapped = autoMapMentorForStudent(
-      { id: user?.id || 'demo-student-id', track: profile?.track || { name: 'Tech / Web Development' }, skills: profSkills },
-      DEMO_MENTOR_POOL
-    );
-    if (mapped) {
-      setMentor(prev => ({ ...prev, full_name: mapped.full_name, company: mapped.company }));
-      setMentorProfile(prev => ({ ...prev, full_name: mapped.full_name, company: mapped.company, designation: mapped.designation }));
+    // Check for real approved mentor matches in admin engine storage
+    if (!isDemoUser) {
+      try {
+        const approved = localStorage.getItem('tc_admin_approved');
+        if (approved) {
+          const list = JSON.parse(approved);
+          const found = list.find(m => m.student?.id === user?.id || m.student?.email === user?.email);
+          if (found?.mentor) {
+            setMentor({
+              id: found.mentor.id,
+              full_name: found.mentor.full_name,
+              email: found.mentor.email || 'mentor@twinconnect.in',
+              phone: found.mentor.phone || '',
+              role: 'mentor'
+            });
+            setMentorProfile({
+              company: found.mentor.company,
+              designation: found.mentor.designation,
+              years_experience: 6,
+              verified: true
+            });
+          }
+        }
+      } catch (e) {}
     }
-  }, [searchParams, user, profile, profSkills]);
+  }, [searchParams, user, isDemoUser]);
+
+  const handleOnboardingComplete = (surveyData) => {
+    updateProfile(surveyData);
+    setProfSkills(surveyData.skills);
+    setProfCollege(surveyData.college_name);
+    setProfBio(surveyData.bio);
+    setShowSurvey(false);
+  };
 
   // ── PLATFORM INTELLIGENCE ENGINE ─────────────────────────────────────────
   // Runs all 7 algorithms every time goals, skills, or profile changes
@@ -442,17 +390,40 @@ export default function StudentDashboard() {
               <section>
                 <div className="mb-3">
                   <div className="flex items-center gap-2 mb-1">
-                    <Target size={18} className="text-[#F59E0B]" />
+                    <Target size={18} className="text-[#3B82F6]" />
                     <h2 className="text-[17px] font-bold text-white tracking-tight">Assigned Industry Mentor</h2>
-                    {aiSnapshot?.assignedMentor?.matchScore && (
-                      <span className="text-[10px] font-mono font-bold text-[#F59E0B] bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-0.5 rounded-full">
+                    {mentor && aiSnapshot?.assignedMentor?.matchScore && (
+                      <span className="text-[10px] font-mono font-bold text-[#10B981] bg-[#10B981]/15 border border-[#10B981]/30 px-2.5 py-0.5 rounded-full">
                         {aiSnapshot.assignedMentor.matchScore}% Match Index
                       </span>
                     )}
                   </div>
                   <p className="text-[11px] text-slate-400 ml-6">Verified practitioner assigned via IMME algorithmic matching.</p>
                 </div>
-                <MentorCard mentor={mentor} mentorProfile={mentorProfile} />
+
+                {mentor ? (
+                  <MentorCard mentor={mentor} mentorProfile={mentorProfile} />
+                ) : (
+                  <div className="p-6 rounded-2xl bg-[#0F172A] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-2xl bg-[#3B82F6]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#3B82F6]">
+                        <UserCheck size={22} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <h3 className="text-base font-bold text-white">No Industry Mentor Assigned Yet</h3>
+                          <span className="text-[10px] font-mono font-bold text-slate-400 bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full uppercase">PENDING MATCH</span>
+                        </div>
+                        <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
+                          You will be matched with a verified practitioner (Google, Amazon, Adobe, Stripe) by our Admin Engine as soon as you pick your first project!
+                        </p>
+                      </div>
+                    </div>
+                    <Button variant="primary" size="sm" onClick={() => switchTab('projects')} icon={<Search size={14} />}>
+                      Browse Projects & Apply
+                    </Button>
+                  </div>
+                )}
               </section>
 
               {/* THIS MONTH'S TASKS */}
@@ -461,13 +432,51 @@ export default function StudentDashboard() {
                   <h2 className="text-[17px] font-bold text-white tracking-tight">Active Deliverable Checklist</h2>
                   <span className="text-[13px] text-[#10B981] font-bold font-mono">{doneGoals}/{totalGoals} Completed</span>
                 </div>
-                <p className="text-[11px] text-slate-400 mb-3">Milestone deliverables agreed with your industry mentor.</p>
+                <p className="text-[11px] text-slate-400 mb-3">Milestone deliverables for your real commercial projects.</p>
                 <div className="glass-panel p-6">
-                  <ProgressBar value={doneGoals} max={totalGoals} label={`${totalGoals - doneGoals} goal${totalGoals - doneGoals !== 1 ? 's' : ''} remaining`} />
+                  <ProgressBar value={doneGoals} max={totalGoals || 1} label={`${totalGoals - doneGoals} goal${totalGoals - doneGoals !== 1 ? 's' : ''} remaining`} />
+                  
+                  {/* Add custom goal input */}
+                  <div className="mt-4 flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Add custom milestone or deliverable task..."
+                      value={newGoalTitle}
+                      onChange={e => setNewGoalTitle(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && newGoalTitle.trim()) {
+                          e.preventDefault();
+                          setGoals(prev => [...prev, { id: 'g-' + Date.now(), title: newGoalTitle.trim(), due_date: '2026-08-30', status: 'open' }]);
+                          setNewGoalTitle('');
+                        }
+                      }}
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#090D16] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-[#3B82F6]"
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        if (newGoalTitle.trim()) {
+                          setGoals(prev => [...prev, { id: 'g-' + Date.now(), title: newGoalTitle.trim(), due_date: '2026-08-30', status: 'open' }]);
+                          setNewGoalTitle('');
+                        }
+                      }}
+                      icon={<Plus size={14} />}
+                    >
+                      Add Goal
+                    </Button>
+                  </div>
+
                   <div className="mt-5 divide-y divide-white/[0.06]">
-                    {(aiSnapshot?.sequencedGoals || goals).map(goal => (
-                      <GoalChecklistItem key={goal.id} goal={goal} canToggle={goal.isUnlocked !== false} onToggle={toggleGoal} />
-                    ))}
+                    {goals.length > 0 ? (
+                      goals.map(goal => (
+                        <GoalChecklistItem key={goal.id} goal={goal} canToggle={true} onToggle={toggleGoal} />
+                      ))
+                    ) : (
+                      <div className="py-6 text-center text-xs text-slate-500">
+                        No active deliverables yet. Add your first goal above or apply to a company project!
+                      </div>
+                    )}
                   </div>
                 </div>
               </section>
@@ -739,6 +748,7 @@ export default function StudentDashboard() {
         </main>
       </div>
 
+      <OnboardingSurveyModal isOpen={showSurvey} onComplete={handleOnboardingComplete} initialName={profName} />
       <BottomTabBar />
     </div>
   );
