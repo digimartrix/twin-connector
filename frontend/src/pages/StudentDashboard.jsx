@@ -34,7 +34,21 @@ export default function StudentDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'overview');
-  const [showSurvey, setShowSurvey] = useState(() => !profile?.has_completed_onboarding);
+  const [showSurvey, setShowSurvey] = useState(false);
+
+  useEffect(() => {
+    if (user?.id) {
+      const isDoneLocalStorage = localStorage.getItem(`survey_completed_${user.id}`) === 'true';
+      const hasSkills = profile?.skills && profile.skills.length > 0;
+      const isDoneProfile = profile?.has_completed_onboarding;
+      
+      if (!isDoneLocalStorage && !hasSkills && !isDoneProfile) {
+        setShowSurvey(true);
+      } else {
+        setShowSurvey(false);
+      }
+    }
+  }, [user, profile]);
 
   const [mentor, setMentor] = useState(null);
   const [mentorProfile, setMentorProfile] = useState(null);
@@ -119,7 +133,13 @@ export default function StudentDashboard() {
   }, [searchParams, user, profile]);
 
   const handleOnboardingComplete = async (surveyData) => {
-    updateProfile(surveyData);
+    if (user?.id) {
+      localStorage.setItem(`survey_completed_${user.id}`, 'true');
+    }
+    updateProfile({
+      ...surveyData,
+      has_completed_onboarding: true,
+    });
     setProfSkills(surveyData.skills);
     setProfCollege(surveyData.college_name);
     setProfBio(surveyData.bio);

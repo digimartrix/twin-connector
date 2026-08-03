@@ -88,7 +88,12 @@ export function AuthProvider({ children }) {
           phone: dbUser.phone || '',
         };
 
-        const realProfile = dbProf || {
+        const hasOnboarded = !!(dbProf?.skills && dbProf.skills.length > 0) || (localStorage.getItem(`survey_completed_${dbUser.id}`) === 'true');
+
+        const realProfile = dbProf ? {
+          ...dbProf,
+          has_completed_onboarding: hasOnboarded,
+        } : {
           id: dbUser.id,
           user_id: dbUser.id,
           full_name: realUser.full_name,
@@ -97,7 +102,7 @@ export function AuthProvider({ children }) {
           college_name: 'University / Institution',
           year_of_study: 3,
           skills: [],
-          has_completed_onboarding: false,
+          has_completed_onboarding: hasOnboarded,
         };
 
         setUser(realUser);
@@ -210,6 +215,10 @@ export function AuthProvider({ children }) {
       phone: updatedFields.phone || user?.phone,
       avatar_url: updatedFields.avatar_url !== undefined ? updatedFields.avatar_url : (profile?.avatar_url || user?.avatar_url)
     };
+
+    if (updatedFields.has_completed_onboarding && newUser?.id) {
+      localStorage.setItem(`survey_completed_${newUser.id}`, 'true');
+    }
 
     setUser(newUser);
     setProfile(newProf);
