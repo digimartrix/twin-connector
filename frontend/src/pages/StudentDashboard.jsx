@@ -154,44 +154,6 @@ export default function StudentDashboard() {
     }
   };
 
-const MENTOR_POOL = [
-  {
-    id: 'demo-mentor-id',
-    full_name: 'Priya Krishnan',
-    email: 'priya@mentor.in',
-    company: 'Google',
-    designation: 'Staff Software Engineer',
-    years_experience: 8,
-    expertise_domains: ['React', 'System Architecture', 'Node.js', 'TypeScript', 'REST API', 'Career Mentorship'],
-    availability_hours: '4 hours / week',
-    verified: true,
-  },
-  {
-    id: 'mentor-2',
-    full_name: 'Arun Venkat',
-    email: 'arun@mentor.in',
-    company: 'Amazon',
-    designation: 'Principal Engineer',
-    years_experience: 12,
-    expertise_domains: ['AWS', 'Docker', 'GraphQL', 'PostgreSQL', 'System Design'],
-    availability_hours: '3 hours / week',
-    verified: true,
-  },
-  {
-    id: 'mentor-3',
-    full_name: 'Sneha Iyer',
-    email: 'sneha@mentor.in',
-    company: 'Stripe',
-    designation: 'Senior UX Lead',
-    years_experience: 7,
-    expertise_domains: ['Figma', 'Design Systems', 'Accessibility', 'User Research'],
-    availability_hours: '5 hours / week',
-    verified: true,
-  },
-];
-
-  // ── PLATFORM INTELLIGENCE ENGINE ─────────────────────────────────────────
-  // Runs all 7 algorithms every time goals, skills, or profile changes
   const studentForAI = useMemo(() => ({
     track:         profile?.track || { name: 'Tech / Web Development' },
     skills:        profSkills,
@@ -201,11 +163,11 @@ const MENTOR_POOL = [
   const aiSnapshot = useMemo(() =>
     runPlatformIntelligence(
       studentForAI,
-      MENTOR_POOL,
+      mentor ? [{ ...(mentorProfile || {}), ...mentor }] : [],
       projects,
       { goals, portfolioCount: submissionsCount, weekStreak: 1 }
     ),
-  [studentForAI, goals, projects, submissionsCount]);
+  [studentForAI, mentor, mentorProfile, goals, projects, submissionsCount]);
 
   const rankedProjects = useMemo(() =>
     rankProjectsForStudent(studentForAI, projects),
@@ -621,7 +583,7 @@ const MENTOR_POOL = [
                 <h2 className="text-xl font-bold text-white flex items-center gap-2">
                   <ShieldCheck className="text-[#FF9F1C]" size={24} /> Dual-Verified Work Credentials
                 </h2>
-                <Link to={`/portfolio/${user?.id || 'demo-student-id'}`} target="_blank">
+                <Link to={user?.id ? `/portfolio/${user.id}` : '/auth'} target="_blank">
                   <Button variant="gold" size="sm" icon={<ExternalLink size={13} />}>
                     Open Public Link
                   </Button>

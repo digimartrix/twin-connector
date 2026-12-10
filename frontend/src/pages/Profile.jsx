@@ -357,7 +357,7 @@ export default function Profile() {
 
                   {role === 'student' && (
                     <div className="mt-4 flex justify-center sm:justify-start">
-                      <Link to={`/portfolio/${user?.id || 'demo-student-id'}`} target="_blank">
+                      <Link to={user?.id ? `/portfolio/${user.id}` : '/auth'} target="_blank">
                         <button
                           type="button"
                           className="inline-flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer"

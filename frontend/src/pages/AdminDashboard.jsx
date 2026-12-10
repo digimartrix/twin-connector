@@ -21,14 +21,7 @@ import { supabase } from '../lib/supabase';
 
 
 
-const PLATFORM_STATS = [
-  { label: 'Total Students', value: 142, icon: '🎓', color: '#0052FF' },
-  { label: 'Active Mentors',  value: 38,  icon: '🧑‍💼', color: '#00C49F' },
-  { label: 'Companies',       value: 21,  icon: '🏢', color: '#FF9F1C' },
-  { label: 'Projects Done',   value: 67,  icon: '✅', color: '#8B5CF6' },
-  { label: 'Credentials Issued', value: 183, icon: '🏅', color: '#00C49F' },
-  { label: 'Match Accuracy',  value: '94%', icon: '🎯', color: '#00C49F' },
-];
+// Live stats are fetched from Supabase inside AdminDashboard
 
 // ── Confidence Score Ring ─────────────────────────────────────────────────────
 function ConfidenceRing({ score }) {
@@ -247,6 +240,7 @@ export default function AdminDashboard() {
   const [pendingMentors, setPendingMentors] = useState([]);
   const [pendingBiz, setPendingBiz] = useState([]);
   const [mentorPool, setMentorPool] = useState([]);
+  const [liveStats, setLiveStats] = useState({ students: 0, mentors: 0, companies: 0, projects: 0, credentials: 0, activeMentorships: 0 });
 
   const [isRunning, setIsRunning]   = useState(false);
   const [ranAt, setRanAt]           = useState(null);
@@ -302,6 +296,30 @@ export default function AdminDashboard() {
         });
         setUnmatchedStudents(unmatched);
       }
+
+      // 3. Live Platform Counts
+      const [
+        { count: studentCount },
+        { count: bizCount },
+        { count: projCount },
+        { count: credCount },
+        { count: activeMCount },
+      ] = await Promise.all([
+        supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'student'),
+        supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'business'),
+        supabase.from('projects').select('*', { count: 'exact', head: true }),
+        supabase.from('submissions').select('*', { count: 'exact', head: true }).eq('mentor_endorsed', true),
+        supabase.from('mentorships').select('*', { count: 'exact', head: true }).eq('status', 'active'),
+      ]);
+
+      setLiveStats({
+        students: studentCount || 0,
+        mentors: mentorsData?.length || 0,
+        companies: bizCount || 0,
+        projects: projCount || 0,
+        credentials: credCount || 0,
+        activeMentorships: activeMCount || 0,
+      });
     }
     fetchData();
 
@@ -505,9 +523,15 @@ export default function AdminDashboard() {
               <div>
                 <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📊 Platform at a Glance</p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {PLATFORM_STATS.map(stat => (
-                    <div key={stat.label} className="bg-[#0C1220]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 hover:border-[#8B5CF6]/30 transition-colors">
-                      <span className="text-xl block mb-1">{stat.icon}</span>
+                  {[
+                    { label: 'Total Students', value: liveStats.students, color: '#3B82F6' },
+                    { label: 'Active Mentors', value: liveStats.mentors, color: '#10B981' },
+                    { label: 'Companies', value: liveStats.companies, color: '#F59E0B' },
+                    { label: 'Total Projects', value: liveStats.projects, color: '#3B82F6' },
+                    { label: 'Credentials Issued', value: liveStats.credentials, color: '#10B981' },
+                    { label: 'Active Mentorships', value: liveStats.activeMentorships, color: '#10B981' },
+                  ].map(stat => (
+                    <div key={stat.label} className="bg-[#0C1220] rounded-2xl border border-white/[0.08] p-4 hover:border-[#2563EB]/40 transition-colors">
                       <p className="text-2xl font-bold font-mono" style={{ color: stat.color }}>{stat.value}</p>
                       <p className="text-[11px] text-slate-400 mt-1">{stat.label}</p>
                     </div>
@@ -564,7 +588,7 @@ export default function AdminDashboard() {
                     <div className="w-10 h-10 rounded-full border-2 border-[#8B5CF6] border-t-transparent animate-spin" />
                   </div>
                   <p className="text-sm font-bold text-white">Running matching algorithm…</p>
-                  <p className="text-[11px] text-slate-400">Scoring {unmatchedStudents.length} students against {MENTOR_POOL.length} mentors across 5 factors</p>
+                  <p className="text-[11px] text-slate-400">Scoring {unmatchedStudents.length} students against {mentorPool.length} mentors across 5 factors</p>
                 </div>
               )}
 
