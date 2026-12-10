@@ -36,96 +36,122 @@ export default function BusinessDashboard() {
   const [successMsg, setSuccessMsg]       = useState('');
 
   useEffect(() => {
-    if (user?.id) {
-      // Fetch this business's projects
-      supabase.from('projects')
+    if (!user?.id) return;
+
+    async function loadBusinessData() {
+      const { data: projData } = await supabase
+        .from('projects')
         .select('*, track:tracks(name)')
         .eq('business_id', user.id)
-        .order('created_at', { ascending: false })
-        .then(({ data }) => {
-          if (data) {
-             setProjects(data.map(p => ({
-               id: p.id,
-               title: p.title,
-               description: p.description,
-               skills_required: p.skills_required || [],
-               deadline: p.deadline,
-               status: p.status,
-               applicantsCount: 0, // Would need aggregate query
-               track: { name: p.track?.name || 'Tech / Web Development' },
-               postedDate: p.created_at ? p.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
-             })));
-          }
-        });
+        .order('created_at', { ascending: false });
 
-      // Fetch submissions for this business
-      supabase.from('submissions')
+      if (projData) {
+        setProjects(projData.map(p => ({
+          id: p.id,
+          title: p.title,
+          description: p.description,
+          skills_required: p.skills_required || [],
+          deadline: p.deadline,
+          status: p.status,
+          applicantsCount: 0,
+          track: { name: p.track?.name || 'Tech / Web Development' },
+          postedDate: p.created_at ? p.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+        })));
+      }
+
+      const { data: subData } = await supabase
+        .from('submissions')
         .select(`
           id, work_link, created_at, business_rating, mentor_endorsed,
           project:projects!inner(business_id, title),
           student:users!submissions_student_id_fkey(full_name),
           student_profile:student_profiles!submissions_student_id_fkey(college_name)
         `)
-        .eq('project.business_id', user.id)
-        .then(({ data }) => {
-          if (data) {
-             const mappedSubmissions = data.map(s => ({
-                id: s.id,
-                studentName: s.student?.full_name || 'Unknown Student',
-                studentCollege: s.student_profile?.college_name || 'Unknown College',
-                projectTitle: s.project?.title,
-                workLink: s.work_link,
-                submittedAt: s.created_at ? s.created_at.slice(0, 10) : 'Recent',
-                rated: s.business_rating !== null,
-                rating: s.business_rating,
-                endorsed: s.mentor_endorsed,
-                mentor: 'Assigned Mentor', // Would require another join for exact mentor name
-                date: s.created_at ? s.created_at.slice(0, 10) : 'Recent'
-             }));
-             setSubmissions(mappedSubmissions);
-             setEndorsed(mappedSubmissions.filter(s => s.endorsed));
-          }
-        });
+        .eq('project.business_id', user.id);
+
+      if (subData) {
+        const mappedSubmissions = subData.map(s => ({
+          id: s.id,
+          studentName: s.student?.full_name || 'Student',
+          studentCollege: s.student_profile?.college_name || '',
+          projectTitle: s.project?.title,
+          workLink: s.work_link,
+          submittedAt: s.created_at ? s.created_at.slice(0, 10) : 'Recent',
+          rated: s.business_rating !== null,
+          rating: s.business_rating,
+          endorsed: s.mentor_endorsed,
+          mentor: 'Assigned Mentor',
+          date: s.created_at ? s.created_at.slice(0, 10) : 'Recent',
+        }));
+        setSubmissions(mappedSubmissions);
+        setEndorsed(mappedSubmissions.filter(s => s.endorsed));
+      }
     }
+
+    loadBusinessData();
+
+    const channel = supabase
+      .channel(`business_realtime_${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, () => {
+        loadBusinessData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects', filter: `business_id=eq.${user.id}` }, () => {
+        loadBusinessData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user]);
 
   function flash(msg) { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 5000); }
 
   async function handlePostProject(e) {
     e.preventDefault();
-    if(!user?.id) return;
-    
-    // We assume track ID '11111111-0000-0000-0000-000000000001' as default for now 
-    // In a real app we'd look up the track UUID based on form.track
-    
+    if (!user?.id) return;
+
+    // Look up real track UUID from Supabase
+    const { data: trackRow } = await supabase
+      .from('tracks')
+      .select('id, name')
+      .ilike('name', `%${form.track.split('/')[0].trim()}%`)
+      .limit(1)
+      .maybeSingle();
+
     const { data, error } = await supabase.from('projects').insert([{
       business_id: user.id,
-      track_id: '11111111-0000-0000-0000-000000000001',
+      track_id: trackRow?.id || null,
       title: form.title,
       description: form.description,
       skills_required: form.skills.split(',').map(s => s.trim()).filter(Boolean),
-      deadline: form.deadline || '2026-10-01',
+      deadline: form.deadline || null,
       status: 'open',
     }]).select('*, track:tracks(name)');
+
+    if (error) {
+      flash(`Failed to post project: ${error.message}`);
+      return;
+    }
 
     if (data && data.length > 0) {
       const p = data[0];
       setProjects(prev => [{
-         id: p.id,
-         title: p.title,
-         description: p.description,
-         skills_required: p.skills_required || [],
-         deadline: p.deadline,
-         status: p.status,
-         applicantsCount: 0,
-         track: { name: form.track },
-         postedDate: new Date().toISOString().slice(0, 10),
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        skills_required: p.skills_required || [],
+        deadline: p.deadline,
+        status: p.status,
+        applicantsCount: 0,
+        track: { name: p.track?.name || form.track },
+        postedDate: new Date().toISOString().slice(0, 10),
       }, ...prev]);
     }
 
     setShowPostModal(false);
     setForm({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
-    flash('✅ Project posted! Students and their mentors have been notified.');
+    flash('Project posted! Students and their mentors can now see it.');
   }
 
   async function handleRateSubmission(subId) {
@@ -148,7 +174,7 @@ export default function BusinessDashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui">
       <OfflineBanner />
       <Navbar />
       <div className="flex pt-16">
@@ -156,7 +182,7 @@ export default function BusinessDashboard() {
         <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
 
           {/* Header */}
-          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#3B82F6]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mb-6 p-5 rounded-3xl bg-[#0C1220] border border-[#3B82F6]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="text-[11px] text-[#3B82F6] font-semibold mb-0.5">🏢 Company Account</p>
               <h1 className="text-2xl sm:text-3xl font-bold text-white">
@@ -216,7 +242,7 @@ export default function BusinessDashboard() {
                     { step: '2', icon: '👨‍🎓', label: 'A student works on it', desc: 'A matched student and their industry mentor work together on your project.' },
                     { step: '3', icon: '✅', label: 'You rate the work', desc: 'When done, you review and rate the work. The student gets it as a verified credential.' },
                   ].map(s => (
-                    <div key={s.step} className="p-3.5 rounded-xl bg-[#090D16] border border-white/8 text-center">
+                    <div key={s.step} className="p-3.5 rounded-xl bg-[#060911] border border-white/8 text-center">
                       <span className="text-2xl block mb-1">{s.icon}</span>
                       <p className="text-sm font-bold text-white mb-1">Step {s.step}: {s.label}</p>
                       <p className="text-[11px] text-slate-400 leading-relaxed">{s.desc}</p>
@@ -253,7 +279,7 @@ export default function BusinessDashboard() {
                   </div>
                   <p className="text-[11px] text-slate-400 mb-4 ml-7">Review the work they submitted and give a star rating. This unlocks the verified credential for the student.</p>
                   {pendingReviews.slice(0, 1).map(sub => (
-                    <div key={sub.id} className="p-4 rounded-[20px] bg-[#050A18]/80 border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={sub.id} className="p-4 rounded-[20px] bg-[#060911]/80 border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-bold text-[#00C49F]">Student: {sub.studentName} · {sub.studentCollege}</p>
                         <p className="text-sm font-bold text-white mt-0.5">{sub.projectTitle}</p>
@@ -285,7 +311,7 @@ export default function BusinessDashboard() {
               </div>
 
               {projects.length === 0 ? (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <Briefcase size={40} className="text-slate-600 mx-auto mb-3" />
                   <p className="text-white font-bold">No projects posted yet</p>
                   <p className="text-slate-400 text-xs mt-1 mb-4">Post your first project to start receiving student applications.</p>
@@ -306,7 +332,7 @@ export default function BusinessDashboard() {
                         <p className="text-xs text-slate-400 leading-relaxed mb-4">{proj.description}</p>
                         <div className="flex flex-wrap gap-1.5 mb-4">
                           {proj.skills_required.map(s => (
-                            <span key={s} className="text-[11px] px-2.5 py-1 rounded-full bg-[#0E1626] text-slate-300 border border-white/10">{s}</span>
+                            <span key={s} className="text-[11px] px-2.5 py-1 rounded-full bg-[#0C1220] text-slate-300 border border-white/10">{s}</span>
                           ))}
                         </div>
                       </div>
@@ -330,20 +356,20 @@ export default function BusinessDashboard() {
               </div>
 
               {pendingReviews.length === 0 ? (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
                   <p className="text-white font-bold">All submissions reviewed!</p>
                   <p className="text-slate-400 text-xs mt-1">No student work is waiting for your feedback right now.</p>
                 </div>
               ) : (
                 pendingReviews.map(sub => (
-                  <div key={sub.id} className="p-6 rounded-3xl bg-[#0E1626] border border-[#FF9F1C]/30 space-y-4">
+                  <div key={sub.id} className="p-6 rounded-3xl bg-[#0C1220] border border-[#FF9F1C]/30 space-y-4">
                     <div>
                       <p className="text-[10px] font-bold text-[#FF9F1C] uppercase tracking-wider mb-1">⚡ Needs your review</p>
                       <h3 className="text-base font-bold text-white">{sub.projectTitle}</h3>
                       <p className="text-xs text-slate-400 mt-0.5">Submitted by {sub.studentName} · {sub.studentCollege} · {sub.submittedAt}</p>
                     </div>
-                    <div className="p-3 rounded-2xl bg-[#070C18] border border-white/8 text-xs text-slate-300">
+                    <div className="p-3 rounded-2xl bg-[#060911] border border-white/8 text-xs text-slate-300">
                       <p className="font-bold text-slate-200 mb-1">Steps to review:</p>
                       <ol className="list-decimal list-inside space-y-1 text-slate-400">
                         <li>Click "Open Work" to see what the student built</li>
@@ -381,7 +407,7 @@ export default function BusinessDashboard() {
                 <div>
                   <h3 className="text-sm font-bold text-slate-400 mb-3">Already reviewed</h3>
                   {submissions.filter(s => s.rated).map(sub => (
-                    <div key={sub.id} className="p-4 rounded-2xl bg-[#0E1626] border border-[#00C49F]/20 flex items-center justify-between mb-2">
+                    <div key={sub.id} className="p-4 rounded-2xl bg-[#0C1220] border border-[#00C49F]/20 flex items-center justify-between mb-2">
                       <div>
                         <p className="text-sm font-bold text-white">{sub.studentName}</p>
                         <p className="text-xs text-slate-400 mt-0.5">{sub.projectTitle}</p>
@@ -402,7 +428,7 @@ export default function BusinessDashboard() {
                 <p className="text-[11px] text-slate-400 mb-5">These students completed work for your company and got endorsed by their industry mentor. Their credentials are now permanently verified.</p>
               </div>
               {endorsed.map(e => (
-                <div key={e.id} className="p-5 rounded-3xl bg-[#0E1626] border border-[#00C49F]/20">
+                <div key={e.id} className="p-5 rounded-3xl bg-[#0C1220] border border-[#00C49F]/20">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="text-base font-bold text-white">{e.studentName}</h3>
@@ -418,7 +444,7 @@ export default function BusinessDashboard() {
                 </div>
               ))}
               {submissions.filter(s => s.rated).map(s => (
-                <div key={s.id} className="p-5 rounded-3xl bg-[#0E1626] border border-[#00C49F]/20">
+                <div key={s.id} className="p-5 rounded-3xl bg-[#0C1220] border border-[#00C49F]/20">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="text-base font-bold text-white">{s.studentName}</h3>
@@ -440,7 +466,7 @@ export default function BusinessDashboard() {
             <div className="space-y-6 animate-fade-in">
               <h2 className="text-[17px] font-bold text-white mb-1">Your Company Profile</h2>
               <p className="text-[11px] text-slate-400 mb-5">This is what students see when they browse your projects.</p>
-              <div className="p-6 rounded-3xl bg-[#0E1626] border border-white/10 space-y-5">
+              <div className="p-6 rounded-3xl bg-[#0C1220] border border-white/10 space-y-5">
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-[#FF9F1C]/20 border border-[#FF9F1C]/30 flex items-center justify-center">
                     <Building2 size={28} className="text-[#FF9F1C]" />
@@ -458,7 +484,7 @@ export default function BusinessDashboard() {
                     { label: 'Talent Verified', value: endorsed.length },
                     { label: 'Contact Email', value: user?.email || 'ravi@novalabs.in' },
                   ].map(item => (
-                    <div key={item.label} className="p-3 rounded-2xl bg-[#070C18] border border-white/8">
+                    <div key={item.label} className="p-3 rounded-2xl bg-[#060911] border border-white/8">
                       <p className="text-slate-500 mb-0.5">{item.label}</p>
                       <p className="font-bold text-white">{item.value}</p>
                     </div>
@@ -478,32 +504,32 @@ export default function BusinessDashboard() {
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">What do you need done? *</label>
               <input type="text" required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
                 placeholder="e.g. Build a landing page for our product" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Which category does this fall under? *</label>
               <select value={form.track} onChange={e => setForm({ ...form, track: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]">
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]">
                 {TRACKS.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Describe the work (what you want, what tools to use) *</label>
               <textarea rows={3} required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C] resize-none"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C] resize-none"
                 placeholder="Describe what the student should build or deliver..." />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Skills needed (comma-separated)</label>
               <input type="text" value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
                 placeholder="e.g. React, Figma, Python" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Deadline (when do you need it by?)</label>
               <input type="date" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]" />
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]" />
             </div>
             <div className="flex gap-3 pt-2">
               <Button type="button" variant="ghost" className="flex-1" onClick={() => setShowPostModal(false)}>Cancel</Button>

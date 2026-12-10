@@ -24,26 +24,12 @@ export default function Navbar({ notificationCount = 0 }) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [quoteIdx, setQuoteIdx] = useState(0);
-  const [quoteFading, setQuoteFading] = useState(false);
   const dropdownRef = useRef(null);
 
   const role  = user?.role || 'student';
   const rs    = ROLE_STYLE[role] || ROLE_STYLE.student;
   const initials = user?.full_name?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'TC';
   const firstName = user?.full_name?.split(' ')[0] || 'User';
-
-  // Rotate quote automatically every 7s
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setQuoteFading(true);
-      setTimeout(() => {
-        setQuoteIdx(prev => (prev + 1) % HERO_QUOTES.length);
-        setQuoteFading(false);
-      }, 300);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -54,12 +40,10 @@ export default function Navbar({ notificationCount = 0 }) {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  const currentQuote = HERO_QUOTES[quoteIdx];
-
   return (
     <header
       className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 sm:px-6 lg:px-8"
-      style={{ height: '64px', background: 'rgba(5,8,18,0.95)', backdropFilter: 'blur(24px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+      style={{ height: '64px', background: 'rgba(6,9,17,0.92)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}
     >
       {/* ── Left: Logo ── */}
       <Link to="/" className="flex items-center gap-3 group flex-shrink-0">
@@ -144,7 +128,7 @@ export default function Navbar({ notificationCount = 0 }) {
             {open && (
               <div
                 className="absolute right-0 top-full mt-2 w-72 rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.8)] animate-fade-in"
-                style={{ background: '#090D16', border: '1px solid rgba(255,255,255,0.1)', zIndex: 100 }}
+                style={{ background: '#060911', border: '1px solid rgba(255,255,255,0.1)', zIndex: 100 }}
               >
                 {/* User Identity Header */}
                 <div className="p-4" style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>

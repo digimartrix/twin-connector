@@ -256,7 +256,7 @@ const MENTOR_POOL = [
   });
 
   return (
-    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui">
       <OfflineBanner />
       <Navbar />
 
@@ -502,7 +502,7 @@ const MENTOR_POOL = [
                           setNewGoalTitle('');
                         }
                       }}
-                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#090D16] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-[#3B82F6]"
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-[#3B82F6]"
                     />
                     <Button
                       size="sm"
@@ -549,7 +549,7 @@ const MENTOR_POOL = [
                   {rankedProjects.slice(0, 3).map(project => (
                     <div key={project.id} className="relative">
                       {project.relevanceScore !== undefined && (
-                        <div className="absolute -top-2 -right-2 z-10 bg-[#0052FF] text-white text-[10px] font-bold px-2.5 py-1 rounded-full border-2 border-[#070C18] shadow-lg">
+                        <div className="absolute -top-2 -right-2 z-10 bg-[#0052FF] text-white text-[10px] font-bold px-2.5 py-1 rounded-full border-2 border-[#060911] shadow-lg">
                           {project.relevanceScore}% fit for you
                         </div>
                       )}
@@ -572,14 +572,14 @@ const MENTOR_POOL = [
           {/* ── TAB 2: BROWSE PROJECTS ───────────────────────────────── */}
           {activeTab === 'projects' && (
             <div className="space-y-6 animate-fade-in">
-              <div className="bg-[#0B1530] rounded-card border border-white/10 p-5 space-y-4">
+              <div className="bg-[#0C1220] rounded-card border border-white/10 p-5 space-y-4">
                 <div className="relative">
                   <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type="search"
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#050A18] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
                     placeholder="Search by project deliverable or tech stack..."
                   />
                 </div>
@@ -590,7 +590,7 @@ const MENTOR_POOL = [
                   </span>
                   <button
                     onClick={() => setSelectedTrack(null)}
-                    className={`text-xs font-bold px-3.5 py-1 rounded-full border transition-colors cursor-pointer ${!selectedTrack ? 'bg-[#0052FF] text-white border-[#0052FF]' : 'bg-[#050A18] border-white/10 text-slate-400 hover:text-white'}`}
+                    className={`text-xs font-bold px-3.5 py-1 rounded-full border transition-colors cursor-pointer ${!selectedTrack ? 'bg-[#0052FF] text-white border-[#0052FF]' : 'bg-[#060911] border-white/10 text-slate-400 hover:text-white'}`}
                   >
                     All Tracks
                   </button>
@@ -598,7 +598,7 @@ const MENTOR_POOL = [
                     <button
                       key={t}
                       onClick={() => setSelectedTrack(selectedTrack === t ? null : t)}
-                      className={`text-xs font-bold px-3.5 py-1 rounded-full border transition-colors cursor-pointer ${selectedTrack === t ? 'bg-[#00C49F] text-[#050A18] border-[#00C49F]' : 'bg-[#050A18] border-white/10 text-slate-400 hover:text-white'}`}
+                      className={`text-xs font-bold px-3.5 py-1 rounded-full border transition-colors cursor-pointer ${selectedTrack === t ? 'bg-[#00C49F] text-[#060911] border-[#00C49F]' : 'bg-[#060911] border-white/10 text-slate-400 hover:text-white'}`}
                     >
                       {t}
                     </button>
@@ -656,7 +656,7 @@ const MENTOR_POOL = [
                     <p className="text-xs text-slate-300 mb-4 leading-relaxed">{sub.project.description}</p>
 
                     <div className="border-t border-white/10 pt-4 grid sm:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-card bg-[#050A18] border border-white/10">
+                      <div className="p-4 rounded-card bg-[#060911] border border-white/10">
                         <p className="text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
                           <Star size={14} fill="#FF9F1C" className="text-[#FF9F1C]" /> Business Manager Sign-Off
                         </p>
@@ -668,7 +668,7 @@ const MENTOR_POOL = [
                         <p className="text-xs font-bold text-[#00C49F] mb-1.5 flex items-center gap-1.5">
                           🎯 Industry Mentor Endorsement — Signed ✓
                         </p>
-                        <p className="text-xs text-slate-200 italic bg-[#050A18]/50 p-2.5 rounded-xl border border-[#00C49F]/20">"{sub.mentor_feedback}"</p>
+                        <p className="text-xs text-slate-200 italic bg-[#060911]/50 p-2.5 rounded-xl border border-[#00C49F]/20">"{sub.mentor_feedback}"</p>
                       </div>
                     </div>
                   </Card>
@@ -681,7 +681,7 @@ const MENTOR_POOL = [
           {activeTab === 'notifications' && (
             <div className="space-y-4 animate-fade-in max-w-2xl">
               <h2 className="text-xl font-bold text-white mb-4">Notifications & WhatsApp Alerts</h2>
-              <div className="bg-[#0B1530] rounded-card border border-white/10 divide-y divide-white/5 overflow-hidden">
+              <div className="bg-[#0C1220] rounded-card border border-white/10 divide-y divide-white/5 overflow-hidden">
                 {[
                   { title: 'Mentor Priya Krishnan assigned to your guidance track', time: '2 hours ago', icon: '🎯' },
                   { title: 'Nova Labs accepted your application for "Customer SaaS Analytics Portal"', time: '1 day ago', icon: '✅' },
@@ -703,7 +703,7 @@ const MENTOR_POOL = [
           {activeTab === 'profile' && (
             <div className="animate-fade-in space-y-6">
               <form onSubmit={handleSaveProfile} className="space-y-6">
-                <div className="bg-[#0B1530] rounded-card border border-white/10 p-6 space-y-4">
+                <div className="bg-[#0C1220] rounded-card border border-white/10 p-6 space-y-4">
                   <h2 className="text-base font-bold text-white border-b border-white/10 pb-3 flex items-center gap-2">
                     <User size={18} className="text-[#0052FF]" /> Account & Academic Details
                   </h2>
@@ -716,7 +716,7 @@ const MENTOR_POOL = [
                         required
                         value={profName}
                         onChange={e => setProfName(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-full bg-[#050A18] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
+                        className="w-full px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
                       />
                     </div>
 
@@ -726,7 +726,7 @@ const MENTOR_POOL = [
                         type="tel"
                         value={profPhone}
                         onChange={e => setProfPhone(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-full bg-[#050A18] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
+                        className="w-full px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
                       />
                     </div>
                   </div>
@@ -737,7 +737,7 @@ const MENTOR_POOL = [
                       type="text"
                       value={profCollege}
                       onChange={e => setProfCollege(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-full bg-[#050A18] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
+                      className="w-full px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
                     />
                   </div>
 
@@ -747,12 +747,12 @@ const MENTOR_POOL = [
                       rows={3}
                       value={profBio}
                       onChange={e => setProfBio(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-2xl bg-[#050A18] border border-white/10 text-white resize-none focus:outline-none focus:border-[#00C49F] text-sm"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white resize-none focus:outline-none focus:border-[#00C49F] text-sm"
                     />
                   </div>
                 </div>
 
-                <div className="bg-[#0B1530] rounded-card border border-white/10 p-6 space-y-4">
+                <div className="bg-[#0C1220] rounded-card border border-white/10 p-6 space-y-4">
                   <h2 className="text-base font-bold text-white border-b border-white/10 pb-3 flex items-center gap-2">
                     <Sparkles size={18} className="text-[#FF9F1C]" /> Skills Tags
                   </h2>
@@ -763,7 +763,7 @@ const MENTOR_POOL = [
                       value={newSkill}
                       onChange={e => setNewSkill(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddSkill(); } }}
-                      className="flex-1 px-4 py-2.5 rounded-full bg-[#050A18] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
+                      className="flex-1 px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
                       placeholder="Add a new skill (e.g. Docker, Python)..."
                     />
                     <Button type="button" size="sm" variant="secondary" onClick={handleAddSkill} icon={<Plus size={14} />}>

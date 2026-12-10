@@ -75,7 +75,7 @@ export default function SidebarNav() {
   const roleInfo = ROLE_LABELS[user?.role] || ROLE_LABELS.student;
 
   return (
-    <aside className="hidden lg:flex flex-col fixed left-0 top-20 bottom-0 w-64 bg-[#050A18]/80 backdrop-blur-2xl border-r border-white/[0.06] z-40 py-6 px-4">
+    <aside className="hidden lg:flex flex-col fixed left-0 top-20 bottom-0 w-64 bg-[#060911]/80 backdrop-blur-2xl border-r border-white/[0.06] z-40 py-6 px-4">
 
       {/* Role Indicator Card */}
       <div className="mb-5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">

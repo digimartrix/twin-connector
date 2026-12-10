@@ -164,7 +164,7 @@ export default function MentorDashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui">
       <OfflineBanner />
       <Navbar />
       <div className="flex pt-16">
@@ -262,7 +262,7 @@ export default function MentorDashboard() {
                   </div>
                   <p className="text-xs text-slate-400 ml-6">The company has already rated this work. Now it needs your mentor endorsement to go on the student's portfolio.</p>
                   {needsEndorsement.map(s => (
-                    <div key={s.id} className="p-4 rounded-xl bg-[#090D16] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={s.id} className="p-4 rounded-xl bg-[#060911] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-bold text-[#10B981]">Student: {s.full_name}</p>
                         <p className="text-sm font-bold text-white mt-0.5">{s.activeProject}</p>
@@ -289,14 +289,14 @@ export default function MentorDashboard() {
                   {students.map(s => {
                     const pct = Math.round((s.goalsDone / s.goalsTotal) * 100);
                     return (
-                      <div key={s.id} className="p-4 rounded-[20px] bg-[#0B1530]/70 backdrop-blur-xl border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[#00C49F]/30 transition-colors">
+                      <div key={s.id} className="p-4 rounded-[20px] bg-[#0C1220]/70 backdrop-blur-xl border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[#00C49F]/30 transition-colors">
                         <div className="flex items-center gap-3">
                           <Avatar name={s.full_name} size="md" />
                           <div>
                             <p className="text-sm font-bold text-white">{s.full_name}</p>
                             <p className="text-[11px] text-slate-400">{s.college} · {s.year}</p>
                             <div className="flex items-center gap-2 mt-1">
-                              <div className="w-24 h-1.5 bg-[#070C18] rounded-full overflow-hidden">
+                              <div className="w-24 h-1.5 bg-[#060911] rounded-full overflow-hidden">
                                 <div className="h-full bg-[#00C49F] rounded-full" style={{ width: `${pct}%` }} />
                               </div>
                               <span className="text-[10px] text-[#00C49F] font-bold">{s.goalsDone}/{s.goalsTotal} tasks</span>
@@ -354,7 +354,7 @@ export default function MentorDashboard() {
                         <span className="text-slate-400 font-semibold">Monthly Tasks Progress</span>
                         <span className="text-[#00C49F] font-bold">{s.goalsDone}/{s.goalsTotal} done ({pct}%)</span>
                       </div>
-                      <div className="w-full h-2 bg-[#070C18] rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[#060911] rounded-full overflow-hidden">
                         <div className="h-full bg-gradient-to-r from-[#0052FF] to-[#00C49F] rounded-full transition-all duration-700" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
@@ -404,14 +404,14 @@ export default function MentorDashboard() {
               </div>
 
               {needsEndorsement.length === 0 ? (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
                   <p className="text-white font-bold text-base">All caught up!</p>
                   <p className="text-slate-400 text-xs mt-1">No student submissions need your review right now.</p>
                 </div>
               ) : (
                 needsEndorsement.map(s => (
-                  <div key={s.id} className="p-6 rounded-3xl bg-[#0E1626] border border-[#FF9F1C]/30 space-y-4">
+                  <div key={s.id} className="p-6 rounded-3xl bg-[#0C1220] border border-[#FF9F1C]/30 space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-[10px] font-bold text-[#FF9F1C] uppercase tracking-wider mb-1">⚡ Needs your review</p>
@@ -420,7 +420,7 @@ export default function MentorDashboard() {
                       </div>
                       <span className="text-xl font-bold text-[#FF9F1C]">{s.clientRating}⭐</span>
                     </div>
-                    <div className="p-3 rounded-2xl bg-[#070C18] border border-white/8 text-xs text-slate-300 leading-relaxed">
+                    <div className="p-3 rounded-2xl bg-[#060911] border border-white/8 text-xs text-slate-300 leading-relaxed">
                       <p className="font-bold text-slate-200 mb-1">How to review:</p>
                       <ol className="list-decimal list-inside space-y-1 text-slate-400">
                         <li>Open the student's submitted work link below</li>
@@ -445,7 +445,7 @@ export default function MentorDashboard() {
                 <div>
                   <h3 className="text-sm font-bold text-slate-400 mb-3">Previously endorsed ({endorsed.length})</h3>
                   {endorsed.map(s => (
-                    <div key={s.id} className="p-4 rounded-2xl bg-[#0E1626] border border-[#00C49F]/20 flex items-center justify-between mb-3">
+                    <div key={s.id} className="p-4 rounded-2xl bg-[#0C1220] border border-[#00C49F]/20 flex items-center justify-between mb-3">
                       <div>
                         <p className="text-sm font-bold text-white">{s.full_name}</p>
                         <p className="text-xs text-slate-400 mt-0.5">{s.activeProject}</p>
@@ -464,7 +464,7 @@ export default function MentorDashboard() {
               <h2 className="text-[17px] font-bold text-white mb-1">Recent Activity</h2>
               <p className="text-[11px] text-slate-400 mb-5">Everything that happened across your mentoring workspace today.</p>
               {ACTIVITY_FEED.map(item => (
-                <div key={item.id} className="flex items-start gap-4 p-4 rounded-2xl bg-[#0E1626] border border-white/10">
+                <div key={item.id} className="flex items-start gap-4 p-4 rounded-2xl bg-[#0C1220] border border-white/10">
                   <span className="text-xl mt-0.5">{item.icon}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-white">{item.text}</p>
@@ -480,7 +480,7 @@ export default function MentorDashboard() {
             <div className="space-y-6 animate-fade-in">
               <h2 className="text-[17px] font-bold text-white mb-1">Your Mentor Profile</h2>
               <p className="text-[11px] text-slate-400 mb-5">This is how students and admins see you on the platform.</p>
-              <div className="p-6 rounded-3xl bg-[#0E1626] border border-white/10 space-y-5">
+              <div className="p-6 rounded-3xl bg-[#0C1220] border border-white/10 space-y-5">
                 <div className="flex items-center gap-5">
                   <Avatar name={user?.full_name || 'Priya Krishnan'} size="xl" />
                   <div>
@@ -496,7 +496,7 @@ export default function MentorDashboard() {
                     { label: 'Students Mentored', value: students.length },
                     { label: 'Endorsements Given', value: endorsed.length },
                   ].map(item => (
-                    <div key={item.label} className="p-3 rounded-2xl bg-[#070C18] border border-white/8">
+                    <div key={item.label} className="p-3 rounded-2xl bg-[#060911] border border-white/8">
                       <p className="text-slate-500 mb-0.5">{item.label}</p>
                       <p className="font-bold text-white">{item.value}</p>
                     </div>

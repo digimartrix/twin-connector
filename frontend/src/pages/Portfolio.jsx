@@ -75,7 +75,7 @@ export default function Portfolio() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#050A18] flex items-center justify-center">
+      <div className="min-h-screen bg-[#060911] flex items-center justify-center">
         <div className="w-10 h-10 border-2 border-[#00C49F] border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -84,9 +84,9 @@ export default function Portfolio() {
   const { student, submissions } = data;
 
   return (
-    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui selection:bg-[#00C49F] selection:text-[#050A18]">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui selection:bg-[#00C49F] selection:text-[#060911]">
       {/* Header */}
-      <header className="bg-[#050A18]/85 backdrop-blur-xl border-b border-[#00C49F]/20 py-4 px-6 fixed top-0 left-0 right-0 z-50 shadow-2xl">
+      <header className="bg-[#060911]/85 backdrop-blur-xl border-b border-[#00C49F]/20 py-4 px-6 fixed top-0 left-0 right-0 z-50 shadow-2xl">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img src="/logo.png" alt="Twin Connect Logo" className="w-7 h-7 object-contain" />
@@ -133,7 +133,7 @@ export default function Portfolio() {
                 {student.skills.map(skill => (
                   <span
                     key={skill}
-                    className="text-xs px-3 py-1 rounded-full bg-[#0B1530] text-[#00C49F] border border-[#00C49F]/30 font-semibold"
+                    className="text-xs px-3 py-1 rounded-full bg-[#0C1220] text-[#00C49F] border border-[#00C49F]/30 font-semibold"
                   >
                     {skill}
                   </span>
@@ -161,7 +161,7 @@ export default function Portfolio() {
               return (
                 <div
                   key={sub.id}
-                  className="bg-[#0B1530] rounded-card border border-[#00C49F]/30 p-6 shadow-2xl relative overflow-hidden group hover:border-[#00C49F]/60 transition-all"
+                  className="bg-[#0C1220] rounded-card border border-[#00C49F]/30 p-6 shadow-2xl relative overflow-hidden group hover:border-[#00C49F]/60 transition-all"
                 >
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div>
@@ -191,7 +191,7 @@ export default function Portfolio() {
 
                   <div className="border-t border-white/10 pt-4 grid sm:grid-cols-2 gap-4">
                     {/* Business Rating */}
-                    <div className="p-4 rounded-xl bg-[#050A18] border border-white/10">
+                    <div className="p-4 rounded-xl bg-[#060911] border border-white/10">
                       <p className="text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
                         <Star size={14} fill="#FF9F1C" className="text-[#FF9F1C]" /> Business Manager Sign-Off
                       </p>
@@ -207,7 +207,7 @@ export default function Portfolio() {
                         🎯 Industry Mentor Endorsement — Signed ✓
                       </p>
                       {sub.mentor_feedback && (
-                        <p className="text-xs text-slate-200 italic bg-[#050A18]/50 p-2.5 rounded-lg border border-[#00C49F]/20">"{sub.mentor_feedback}"</p>
+                        <p className="text-xs text-slate-200 italic bg-[#060911]/50 p-2.5 rounded-lg border border-[#00C49F]/20">"{sub.mentor_feedback}"</p>
                       )}
                     </div>
                   </div>

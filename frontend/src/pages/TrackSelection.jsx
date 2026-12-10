@@ -32,7 +32,7 @@ export default function TrackSelection() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070C18] bg-grid flex flex-col items-center justify-center px-4 py-12 text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid flex flex-col items-center justify-center px-4 py-12 text-white font-ui">
       <div className="w-full max-w-2xl animate-fade-in">
         <div className="text-center mb-10">
           <span className="text-[11px] font-mono font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-4 py-1.5 rounded-full uppercase tracking-wider">
@@ -56,8 +56,8 @@ export default function TrackSelection() {
                 className={`
                   p-6 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between
                   ${isSel
-                    ? 'bg-[#0E1626] border-[#00C49F] shadow-[0_0_25px_rgba(0,196,159,0.25)]'
-                    : 'bg-[#0E1626]/60 border-white/10 hover:border-white/20'
+                    ? 'bg-[#0C1220] border-[#00C49F] shadow-[0_0_25px_rgba(0,196,159,0.25)]'
+                    : 'bg-[#0C1220]/60 border-white/10 hover:border-white/20'
                   }
                 `}
               >
@@ -67,7 +67,7 @@ export default function TrackSelection() {
                       <Icon size={20} />
                     </div>
                     {isSel && (
-                      <span className="w-6 h-6 rounded-full bg-[#00C49F] text-[#070C18] flex items-center justify-center font-bold">
+                      <span className="w-6 h-6 rounded-full bg-[#00C49F] text-[#060911] flex items-center justify-center font-bold">
                         <Check size={14} />
                       </span>
                     )}

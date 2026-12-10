@@ -60,7 +60,7 @@ function ScoreBar({ label, weight, score, reason, color }) {
         <span className="text-slate-300 font-semibold">{label}</span>
         <span className="text-slate-500">{weight} weight · <span className="font-bold" style={{ color }}>{pct}%</span></span>
       </div>
-      <div className="w-full h-1.5 bg-[#0B1530] rounded-full overflow-hidden mb-1">
+      <div className="w-full h-1.5 bg-[#0C1220] rounded-full overflow-hidden mb-1">
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
       <p className="text-[10px] text-slate-500 italic">{reason}</p>
@@ -107,7 +107,7 @@ function MatchCard({ result, onApprove, onSkip }) {
         {/* Student + Mentor pair */}
         <div className="flex flex-col sm:flex-row items-start gap-5">
           {/* Student */}
-          <div className="flex-1 p-3.5 rounded-2xl bg-[#070C18] border border-white/8">
+          <div className="flex-1 p-3.5 rounded-2xl bg-[#060911] border border-white/8">
             <p className="text-[10px] font-bold text-[#0052FF] uppercase tracking-wider mb-2">Student</p>
             <div className="flex items-center gap-3">
               <Avatar name={student.full_name} size="md" />
@@ -136,7 +136,7 @@ function MatchCard({ result, onApprove, onSkip }) {
           </div>
 
           {/* Mentor */}
-          <div className="flex-1 p-3.5 rounded-2xl bg-[#070C18] border border-[#00C49F]/20">
+          <div className="flex-1 p-3.5 rounded-2xl bg-[#060911] border border-[#00C49F]/20">
             <p className="text-[10px] font-bold text-[#00C49F] uppercase tracking-wider mb-2">Best Mentor Match</p>
             <div className="flex items-center gap-3">
               <Avatar name={mentor.full_name} size="md" />
@@ -190,7 +190,7 @@ function MatchCard({ result, onApprove, onSkip }) {
         </button>
 
         {expanded && (
-          <div className="p-4 rounded-2xl bg-[#070C18] border border-white/8 space-y-3">
+          <div className="p-4 rounded-2xl bg-[#060911] border border-white/8 space-y-3">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Score Breakdown — How the algorithm decided</p>
             <ScoreBar label="Track Alignment"    weight="35%" score={breakdown.trackAlignment.score}    reason={breakdown.trackAlignment.reason}    color="#3B82F6" />
             <ScoreBar label="Skill Overlap"      weight="25%" score={breakdown.skillOverlap.score}      reason={breakdown.skillOverlap.reason}      color="#10B981" />
@@ -252,7 +252,7 @@ export default function AdminDashboard() {
   const [ranAt, setRanAt]           = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Fetch real data on load
+  // Fetch real data on load & subscribe to real-time updates
   useEffect(() => {
     async function fetchData() {
       // 1. Mentors
@@ -269,8 +269,8 @@ export default function AdminDashboard() {
             full_name: m.full_name,
             company: prof.company || 'Unknown',
             designation: prof.designation || 'Mentor',
-            tracks: ['Tech / Web Development'], // Need dynamic tracks
-            skills: ['React', 'Node.js', 'System Design'], // Need dynamic skills
+            tracks: ['Tech / Web Development'],
+            skills: ['React', 'Node.js', 'System Design'],
             currentStudentCount: 0,
             verified: prof.verified || false
           };
@@ -284,7 +284,6 @@ export default function AdminDashboard() {
       `).eq('role', 'student').eq('status', 'active');
       
       if (studentsData) {
-        // Find those who DO NOT have an active mentorship
         const { data: activeMentorships } = await supabase.from('mentorships').select('student_id').eq('status', 'active');
         const activeIds = activeMentorships?.map(m => m.student_id) || [];
         
@@ -305,6 +304,18 @@ export default function AdminDashboard() {
       }
     }
     fetchData();
+
+    const channel = supabase
+      .channel('admin_realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorships' }, fetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_profiles' }, fetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'business_profiles' }, fetchData)
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   function flash(msg) { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 5000); }
@@ -399,7 +410,7 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050A18] bg-grid text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui">
       <OfflineBanner />
       <Navbar />
       <div className="flex pt-16">
@@ -407,7 +418,7 @@ export default function AdminDashboard() {
         <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
 
           {/* Header */}
-          <div className="mb-6 p-5 rounded-3xl bg-[#0B1530] border border-[#8B5CF6]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mb-6 p-5 rounded-3xl bg-[#0C1220] border border-[#8B5CF6]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="text-[11px] text-[#8B5CF6] font-semibold mb-0.5">🛡️ Platform Administrator</p>
               <h1 className="text-2xl sm:text-3xl font-bold text-white">Admin Control Panel</h1>
@@ -446,7 +457,7 @@ export default function AdminDashboard() {
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                   className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border
-                    ${isActive ? 'bg-[#8B5CF6] text-white border-[#8B5CF6]' : 'bg-[#0B1530] text-slate-300 border-white/10 hover:border-[#8B5CF6]/40 hover:text-white'}`}
+                    ${isActive ? 'bg-[#8B5CF6] text-white border-[#8B5CF6]' : 'bg-[#0C1220] text-slate-300 border-white/10 hover:border-[#8B5CF6]/40 hover:text-white'}`}
                 >
                   {tab.label}
                 </button>
@@ -474,7 +485,7 @@ export default function AdminDashboard() {
                     { label: 'Industry Prestige', weight: '10%', color: '#FF9F1C' },
                     { label: 'Track Record',      weight: '10%', color: '#00C49F' },
                   ].map(f => (
-                    <div key={f.label} className="p-2.5 rounded-2xl bg-[#070C18] border border-white/8 text-center">
+                    <div key={f.label} className="p-2.5 rounded-2xl bg-[#060911] border border-white/8 text-center">
                       <p className="text-base font-bold font-mono" style={{ color: f.color }}>{f.weight}</p>
                       <p className="text-[10px] text-slate-400 mt-0.5">{f.label}</p>
                     </div>
@@ -495,7 +506,7 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📊 Platform at a Glance</p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {PLATFORM_STATS.map(stat => (
-                    <div key={stat.label} className="bg-[#0B1530]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 hover:border-[#8B5CF6]/30 transition-colors">
+                    <div key={stat.label} className="bg-[#0C1220]/70 backdrop-blur-xl rounded-[22px] border border-white/[0.08] p-4 hover:border-[#8B5CF6]/30 transition-colors">
                       <span className="text-xl block mb-1">{stat.icon}</span>
                       <p className="text-2xl font-bold font-mono" style={{ color: stat.color }}>{stat.value}</p>
                       <p className="text-[11px] text-slate-400 mt-1">{stat.label}</p>
@@ -507,19 +518,19 @@ export default function AdminDashboard() {
               {/* Quick action links */}
               <div className="grid sm:grid-cols-3 gap-3">
                 <button onClick={() => { setActiveTab('matches'); runAlgorithm(); }}
-                  className="p-4.5 rounded-[22px] bg-[#0B1530]/70 backdrop-blur-xl border border-[#8B5CF6]/30 hover:border-[#8B5CF6]/60 hover:bg-[#0F1C3E]/80 transition-all text-left cursor-pointer">
+                  className="p-4.5 rounded-[22px] bg-[#0C1220]/70 backdrop-blur-xl border border-[#8B5CF6]/30 hover:border-[#8B5CF6]/60 hover:bg-[#0F1C3E]/80 transition-all text-left cursor-pointer">
                   <p className="text-sm font-bold text-white mb-1">🤝 Auto Match Students</p>
                   <p className="text-[11px] text-slate-400">{unmatchedStudents.length} students waiting</p>
                   <p className="text-[10px] text-[#8B5CF6] mt-2 font-semibold">Run algorithm →</p>
                 </button>
                 <button onClick={() => setActiveTab('mentors')}
-                  className="p-4.5 rounded-[22px] bg-[#0B1530]/70 backdrop-blur-xl border border-[#00C49F]/30 hover:border-[#00C49F]/60 hover:bg-[#0F1C3E]/80 transition-all text-left cursor-pointer">
+                  className="p-4.5 rounded-[22px] bg-[#0C1220]/70 backdrop-blur-xl border border-[#00C49F]/30 hover:border-[#00C49F]/60 hover:bg-[#0F1C3E]/80 transition-all text-left cursor-pointer">
                   <p className="text-sm font-bold text-white mb-1">✅ Verify Mentors</p>
                   <p className="text-[11px] text-slate-400">{pendingMentors.length} applications</p>
                   <p className="text-[10px] text-[#00C49F] mt-2 font-semibold">Review →</p>
                 </button>
                 <button onClick={() => setActiveTab('business')}
-                  className="p-4.5 rounded-[22px] bg-[#0B1530]/70 backdrop-blur-xl border border-[#FF9F1C]/30 hover:border-[#FF9F1C]/60 hover:bg-[#0F1C3E]/80 transition-all text-left cursor-pointer">
+                  className="p-4.5 rounded-[22px] bg-[#0C1220]/70 backdrop-blur-xl border border-[#FF9F1C]/30 hover:border-[#FF9F1C]/60 hover:bg-[#0F1C3E]/80 transition-all text-left cursor-pointer">
                   <p className="text-sm font-bold text-white mb-1">🏢 Verify Companies</p>
                   <p className="text-[11px] text-slate-400">{pendingBiz.length} waiting</p>
                   <p className="text-[10px] text-[#FF9F1C] mt-2 font-semibold">Review →</p>
@@ -548,7 +559,7 @@ export default function AdminDashboard() {
               </div>
 
               {isRunning && (
-                <div className="p-6 rounded-3xl bg-[#0E1626] border border-[#8B5CF6]/30 text-center space-y-3">
+                <div className="p-6 rounded-3xl bg-[#0C1220] border border-[#8B5CF6]/30 text-center space-y-3">
                   <div className="flex justify-center">
                     <div className="w-10 h-10 rounded-full border-2 border-[#8B5CF6] border-t-transparent animate-spin" />
                   </div>
@@ -558,7 +569,7 @@ export default function AdminDashboard() {
               )}
 
               {!isRunning && matchResults.length === 0 && unmatchedStudents.length > 0 && (
-                <div className="p-8 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-8 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <Cpu size={36} className="text-[#8B5CF6] mx-auto mb-3" />
                   <p className="text-white font-bold mb-2">Algorithm ready to run</p>
                   <p className="text-slate-400 text-xs mb-4">{unmatchedStudents.length} students need mentor assignments.</p>
@@ -569,7 +580,7 @@ export default function AdminDashboard() {
               )}
 
               {!isRunning && matchResults.length === 0 && unmatchedStudents.length === 0 && (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
                   <p className="text-white font-bold text-base">All students have been matched!</p>
                   <p className="text-slate-400 text-xs mt-1">No unmatched students in the queue.</p>
@@ -595,7 +606,7 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-slate-400 mb-5">Check each applicant's LinkedIn and confirm their company, then approve or reject.</p>
               </div>
               {pendingMentors.length === 0 ? (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
                   <p className="text-white font-bold">No mentor applications pending!</p>
                 </div>
@@ -639,7 +650,7 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-slate-400 mb-5">Check their website and confirm the company is legitimate before approving.</p>
               </div>
               {pendingBiz.length === 0 ? (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <CheckCircle2 size={40} className="text-[#00C49F] mx-auto mb-3" />
                   <p className="text-white font-bold">No company applications pending!</p>
                 </div>
@@ -678,14 +689,14 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-slate-400 mb-5">All confirmed matches. Both student and mentor have been notified.</p>
               </div>
               {approvedMatches.length === 0 ? (
-                <div className="p-10 text-center bg-[#0E1626] rounded-3xl border border-white/10">
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
                   <Users size={40} className="text-slate-600 mx-auto mb-3" />
                   <p className="text-white font-bold">No approved matches yet</p>
                   <p className="text-slate-400 text-xs mt-1">Run the algorithm and approve matches to see them here.</p>
                 </div>
               ) : (
                 approvedMatches.map(m => (
-                  <div key={m.id} className="p-4 rounded-2xl bg-[#0E1626] border border-[#00C49F]/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div key={m.id} className="p-4 rounded-2xl bg-[#0C1220] border border-[#00C49F]/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
                       <div className="flex -space-x-2">
                         <Avatar name={m.studentName} size="md" />

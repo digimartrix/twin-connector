@@ -3,19 +3,19 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Button from '../components/Button';
-import { ArrowRight, ShieldCheck, UserCheck, Building2, GraduationCap, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, ShieldCheck, UserCheck, Building2, GraduationCap, Eye, EyeOff, Briefcase, Award } from 'lucide-react';
 import logoImg from '../assets/logo.png';
 
 const ROLE_OPTIONS = [
-  { value: 'student',  label: '🎓 Student',  desc: 'I want to work on real projects' },
-  { value: 'mentor',   label: '🧑‍💼 Mentor',   desc: 'I want to guide students' },
-  { value: 'business', label: '🏢 Company',   desc: 'I want to post projects' },
+  { value: 'student',  label: 'Student',  icon: GraduationCap, desc: 'I want to work on real projects' },
+  { value: 'mentor',   label: 'Mentor',   icon: UserCheck,     desc: 'I want to guide students' },
+  { value: 'business', label: 'Company',  icon: Building2,     desc: 'I want to post projects' },
 ];
 
 export default function Auth() {
   const [params]    = useSearchParams();
   const navigate    = useNavigate();
-  const { user, loginAsRole, registerAccount } = useAuth();
+  const { user, signIn, registerAccount, resetPassword } = useAuth();
 
   const [mode,     setMode]     = useState(params.get('mode') === 'login' ? 'login' : 'signup');
   const [role,     setRole]     = useState(params.get('role') || 'student');
@@ -25,6 +25,19 @@ export default function Auth() {
   const [showPw,   setShowPw]   = useState(false);
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState('');
+  const [notice,   setNotice]   = useState('');
+  const [consent,  setConsent]  = useState(false);
+
+  useEffect(() => {
+    const m = params.get('mode');
+    if (m === 'login' || m === 'signup' || m === 'forgot') {
+      setMode(m);
+    }
+    const r = params.get('role');
+    if (r === 'student' || r === 'mentor' || r === 'business') {
+      setRole(r);
+    }
+  }, [params]);
 
   useEffect(() => {
     if (user) {
@@ -36,32 +49,57 @@ export default function Auth() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
+      if (mode === 'forgot') {
+        await resetPassword(email);
+        setNotice('Password reset link sent. Check your inbox.');
+        setLoading(false);
+        return;
+      }
+      let authedUser = null;
       if (mode === 'signup') {
-        if (!fullName.trim() || !email.trim()) {
-          setError('Please enter your full name and email address.');
+        if (!fullName.trim() || !email.trim() || password.length < 6) {
+          setError('Please enter your full name, email, and a password (min 6 characters).');
           setLoading(false);
           return;
         }
-        registerAccount({ full_name: fullName, email, role, phone: '', password });
+        if (!consent) {
+          setError('Please accept the Terms & Conditions and Privacy Policy to continue.');
+          setLoading(false);
+          return;
+        }
+        const res = await registerAccount({ full_name: fullName, email, role, phone: '', password });
+        if (res?.needsEmailConfirmation) {
+          setNotice('Account created! Please check your email to verify your address before signing in.');
+          setMode('login');
+          setLoading(false);
+          return;
+        }
+        authedUser = res?.user || res;
       } else {
-        loginAsRole({ role: role || 'student', email, name: fullName || email.split('@')[0] });
+        if (!email.trim() || !password) {
+          setError('Please enter your email and password.');
+          setLoading(false);
+          return;
+        }
+        authedUser = await signIn({ email, password });
       }
-      if (role === 'admin') navigate('/admin');
+      if (authedUser?.role === 'admin') navigate('/admin');
       else navigate('/dashboard');
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      setError(err.message || 'Authentication failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#050A18] flex flex-col lg:flex-row font-ui overflow-hidden">
+    <div className="min-h-screen bg-[#060911] flex flex-col lg:flex-row font-ui overflow-hidden">
 
       {/* ── LEFT PANEL (hero) ─────────────────────────────────────────────── */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-[#050A18] via-[#081226] to-[#050A18] border-r border-white/8 relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-[#060911] via-[#081226] to-[#060911] border-r border-white/8 relative overflow-hidden">
         {/* Background glow */}
         <div className="absolute top-1/4 -left-20 w-72 h-72 bg-[#0052FF]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-1/4 right-0 w-64 h-64 bg-[#00C49F]/8 rounded-full blur-3xl pointer-events-none" />
@@ -93,22 +131,27 @@ export default function Auth() {
           {/* 3-step process */}
           <div className="space-y-3">
             {[
-              { icon: '📋', text: 'Pick a real project from a company' },
-              { icon: '🧑‍💼', text: 'Work with an assigned industry mentor' },
-              { icon: '🏅', text: 'Get your work verified by both — it\'s on your portfolio' },
-            ].map((item, i) => (
-              <div key={i} className="flex items-center gap-3 text-sm text-slate-300">
-                <span className="w-7 h-7 rounded-full bg-[#0E1626] border border-white/10 flex items-center justify-center text-base flex-shrink-0">{item.icon}</span>
-                {item.text}
-              </div>
-            ))}
+              { icon: Briefcase, text: 'Pick a real project from a company' },
+              { icon: UserCheck, text: 'Work with an assigned industry mentor' },
+              { icon: Award,     text: 'Get your work verified by both — it\'s on your portfolio' },
+            ].map((item, i) => {
+              const StepIcon = item.icon;
+              return (
+                <div key={i} className="flex items-center gap-3 text-sm text-slate-300">
+                  <span className="w-7 h-7 rounded-lg bg-[#0C1220] border border-white/10 flex items-center justify-center text-[#3B82F6] flex-shrink-0">
+                    <StepIcon size={14} />
+                  </span>
+                  {item.text}
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Trust badges */}
         <div className="flex flex-wrap gap-2 relative z-10">
           {['✓ Real projects', '✓ Industry mentors', '✓ Verified credentials', '✓ Free to join'].map(badge => (
-            <span key={badge} className="text-[11px] text-slate-400 bg-[#0E1626] border border-white/10 px-3 py-1 rounded-full">{badge}</span>
+            <span key={badge} className="text-[11px] text-slate-400 bg-[#0C1220] border border-white/10 px-3 py-1 rounded-full">{badge}</span>
           ))}
         </div>
       </div>
@@ -141,18 +184,24 @@ export default function Auth() {
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">I am joining as a...</label>
                 <div className="grid grid-cols-3 gap-2">
-                  {ROLE_OPTIONS.map(r => (
-                    <button
-                      key={r.value}
-                      type="button"
-                      onClick={() => setRole(r.value)}
-                      className={`p-3 rounded-xl text-left border transition-all cursor-pointer
-                        ${role === r.value ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-white' : 'border-white/10 bg-[#090D16] text-slate-400 hover:border-white/30'}`}
-                    >
-                      <p className="text-xs font-bold text-white">{r.label}</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{r.desc}</p>
-                    </button>
-                  ))}
+                  {ROLE_OPTIONS.map(r => {
+                    const RoleIcon = r.icon;
+                    return (
+                      <button
+                        key={r.value}
+                        type="button"
+                        onClick={() => setRole(r.value)}
+                        className={`p-3 rounded-xl text-left border transition-all cursor-pointer
+                          ${role === r.value ? 'border-[#2563EB] bg-[#2563EB]/12 text-white' : 'border-white/10 bg-[#060911] text-slate-400 hover:border-white/25'}`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <RoleIcon size={13} className={role === r.value ? 'text-[#3B82F6]' : 'text-slate-400'} />
+                          <p className="text-xs font-bold text-white">{r.label}</p>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1 leading-tight">{r.desc}</p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -166,7 +215,7 @@ export default function Auth() {
                   required
                   value={fullName}
                   onChange={e => setFullName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-[#0E1626] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#0052FF] text-sm transition-colors"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#0C1220] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#0052FF] text-sm transition-colors"
                   placeholder="e.g. Vikram Selvan"
                 />
               </div>
@@ -180,32 +229,69 @@ export default function Auth() {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="w-full px-4 py-3 rounded-2xl bg-[#0E1626] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#0052FF] text-sm transition-colors"
+                className="w-full px-4 py-3 rounded-2xl bg-[#0C1220] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#0052FF] text-sm transition-colors"
                 placeholder="you@example.com"
               />
             </div>
 
             {/* Password */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Password *</label>
-              <div className="relative">
-                <input
-                  type={showPw ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#0E1626] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#0052FF] text-sm transition-colors"
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(!showPw)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
-                >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+            {mode !== 'forgot' && (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">Password *</label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => { setMode('forgot'); setError(''); setNotice(''); }}
+                      className="text-[11px] text-[#3B82F6] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#0C1220] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] text-sm transition-colors"
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw(!showPw)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
+
+            {mode === 'signup' && (
+              <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-white/20 bg-[#0C1220] text-[#10B981] focus:ring-2 focus:ring-[#3B82F6]"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link to="/terms" className="text-[#10B981] underline hover:text-white">Terms & Conditions</Link>
+                  {' '}and{' '}
+                  <Link to="/privacy" className="text-[#10B981] underline hover:text-white">Privacy Policy</Link>
+                  , and consent to processing my profile and project submissions for verification.
+                </span>
+              </label>
+            )}
+
+            {notice && (
+              <p className="text-xs text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-3 py-2.5 rounded-2xl">
+                {notice}
+              </p>
+            )}
 
             {error && (
               <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-3 py-2.5 rounded-2xl">
@@ -214,7 +300,7 @@ export default function Auth() {
             )}
 
             <Button type="submit" loading={loading} className="w-full" size="lg" icon={<ArrowRight size={16} />}>
-              {mode === 'signup' ? 'Create Account & Enter' : 'Sign In'}
+              {mode === 'signup' ? 'Create Account & Enter' : mode === 'forgot' ? 'Send Reset Link' : 'Sign In'}
             </Button>
           </form>
 

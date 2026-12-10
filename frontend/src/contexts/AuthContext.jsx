@@ -3,254 +3,242 @@ import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext(null);
 
+async function fetchUserAndProfile(authUser) {
+  if (!authUser?.id) return { user: null, profile: null };
+
+  const { data: dbUser } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  const role = dbUser?.role || authUser.user_metadata?.role || 'student';
+  const full_name = dbUser?.full_name || authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'User';
+
+  let dbProf = null;
+  const tableMap = {
+    student: 'student_profiles',
+    mentor: 'mentor_profiles',
+    business: 'business_profiles',
+  };
+  const profTable = tableMap[role];
+  if (profTable) {
+    const { data } = await supabase.from(profTable).select('*').eq('user_id', authUser.id).maybeSingle();
+    dbProf = data;
+  }
+
+  const userObj = {
+    id: authUser.id,
+    email: authUser.email || dbUser?.email || '',
+    full_name,
+    role,
+    phone: dbUser?.phone || '',
+  };
+
+  const hasOnboarded = !!(dbProf?.skills && dbProf.skills.length > 0) ||
+    (localStorage.getItem(`survey_completed_${authUser.id}`) === 'true');
+
+  const profileObj = dbProf
+    ? { ...dbProf, has_completed_onboarding: hasOnboarded }
+    : {
+        user_id: authUser.id,
+        full_name,
+        email: userObj.email,
+        role,
+        skills: [],
+        has_completed_onboarding: hasOnboarded,
+      };
+
+  return { user: userObj, profile: profileObj };
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
-  const [user, setUser]       = useState(null);
+  const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dbConnected, setDbConnected] = useState(false);
 
   useEffect(() => {
-    // Check live Supabase DB connection
-    supabase.from('users').select('id').limit(1)
+    let mounted = true;
+
+    supabase.from('tracks').select('id').limit(1)
       .then(({ error }) => {
-        if (!error) setDbConnected(true);
-        else console.warn('Supabase DB ping note:', error?.message);
+        if (mounted && !error) setDbConnected(true);
       })
-      .catch(e => console.warn('Supabase DB connection exception:', e));
+      .catch(() => {});
 
-    const stored = localStorage.getItem('twin_user_session');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (parsed?.user) {
-          setUser(parsed.user);
-          setProfile(parsed.profile);
-          setSession({ user: parsed.user });
-          setLoading(false);
-          return;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!mounted) return;
+      const activeSession = data?.session || null;
+      setSession(activeSession);
+      if (activeSession?.access_token) {
+        localStorage.setItem('tc_access_token', activeSession.access_token);
+        const hydrated = await fetchUserAndProfile(activeSession.user);
+        if (mounted) {
+          setUser(hydrated.user);
+          setProfile(hydrated.profile);
         }
-      } catch (e) {}
-    }
+      } else {
+        localStorage.removeItem('tc_access_token');
+        setUser(null);
+        setProfile(null);
+      }
+      if (mounted) setLoading(false);
+    });
 
-    setUser(null);
-    setProfile(null);
-    setSession(null);
-    setLoading(false);
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+      if (!mounted) return;
+      setSession(nextSession);
+      if (nextSession?.access_token) {
+        localStorage.setItem('tc_access_token', nextSession.access_token);
+        const hydrated = await fetchUserAndProfile(nextSession.user);
+        if (mounted) {
+          setUser(hydrated.user);
+          setProfile(hydrated.profile);
+        }
+      } else {
+        localStorage.removeItem('tc_access_token');
+        setUser(null);
+        setProfile(null);
+      }
+      if (mounted) setLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      listener?.subscription?.unsubscribe();
+    };
   }, []);
 
-  async function loginAsRole(arg) {
-    let email = '';
-    let name  = '';
-    let r     = 'student';
-
-    if (typeof arg === 'string') {
-      r = arg;
-    } else if (arg && typeof arg === 'object') {
-      r     = arg.role || 'student';
-      email = arg.email || '';
-      name  = arg.name || arg.full_name || '';
+  async function signIn({ email, password }) {
+    if (!email?.trim() || !password) {
+      throw new Error('Email and password are required.');
     }
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) throw new Error(error.message);
 
-    if (!email) {
-      email = `${r}_user@twinconnect.in`;
+    if (data.session?.access_token) {
+      localStorage.setItem('tc_access_token', data.session.access_token);
     }
-    if (!name) {
-      name = email.split('@')[0];
-    }
-
-    // Query Supabase for existing real user record
-    try {
-      const { data: dbUser } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', email)
-        .maybeSingle();
-
-      if (dbUser) {
-        let dbProf = null;
-        if (dbUser.role === 'student') {
-          const { data: p } = await supabase.from('student_profiles').select('*').eq('user_id', dbUser.id).maybeSingle();
-          dbProf = p;
-        } else if (dbUser.role === 'mentor') {
-          const { data: p } = await supabase.from('mentor_profiles').select('*').eq('user_id', dbUser.id).maybeSingle();
-          dbProf = p;
-        } else if (dbUser.role === 'business') {
-          const { data: p } = await supabase.from('business_profiles').select('*').eq('user_id', dbUser.id).maybeSingle();
-          dbProf = p;
-        }
-
-        const realUser = {
-          id: dbUser.id,
-          email: dbUser.email,
-          full_name: dbUser.full_name || name,
-          role: dbUser.role || r,
-          phone: dbUser.phone || '',
-        };
-
-        const hasOnboarded = !!(dbProf?.skills && dbProf.skills.length > 0) || (localStorage.getItem(`survey_completed_${dbUser.id}`) === 'true');
-
-        const realProfile = dbProf ? {
-          ...dbProf,
-          has_completed_onboarding: hasOnboarded,
-        } : {
-          id: dbUser.id,
-          user_id: dbUser.id,
-          full_name: realUser.full_name,
-          email: realUser.email,
-          role: realUser.role,
-          college_name: 'University / Institution',
-          year_of_study: 3,
-          skills: [],
-          has_completed_onboarding: hasOnboarded,
-        };
-
-        setUser(realUser);
-        setProfile(realProfile);
-        setSession({ user: realUser });
-        localStorage.setItem('twin_user_session', JSON.stringify({ user: realUser, profile: realProfile }));
-        setLoading(false);
-        return realUser;
-      }
-    } catch (e) {
-      console.warn('Supabase DB user fetch note:', e);
-    }
-
-    // If user does not exist in Supabase, create real record
-    return registerAccount({ email, full_name: name, role: r });
+    const hydrated = await fetchUserAndProfile(data.user);
+    setSession(data.session);
+    setUser(hydrated.user);
+    setProfile(hydrated.profile);
+    return hydrated.user;
   }
 
-  async function registerAccount(customFields) {
-    const r = customFields.role || 'student';
-    // Generate valid UUID for Supabase uuid column
-    const id = (typeof crypto !== 'undefined' && crypto.randomUUID)
-      ? crypto.randomUUID()
-      : `f${Date.now().toString(16).slice(-8)}-0000-4000-8000-000000000000`;
+  async function registerAccount({ email, password, full_name, role = 'student', phone = '' }) {
+    if (!email?.trim() || !password || !full_name?.trim()) {
+      throw new Error('Full name, email, and password are required.');
+    }
+    const validRoles = ['student', 'mentor', 'business'];
+    const safeRole = validRoles.includes(role) ? role : 'student';
 
-    const u = {
-      id,
-      email: customFields.email,
-      full_name: customFields.full_name,
-      role: r,
-      phone: customFields.phone || '',
-    };
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: { full_name: full_name.trim(), role: safeRole },
+      },
+    });
+    if (error) throw new Error(error.message);
 
-    let prof = {
-      id,
-      user_id: id,
-      full_name: customFields.full_name,
-      email: customFields.email,
-      role: r,
-      phone: customFields.phone || '',
-    };
+    const authUser = data.user;
+    if (!authUser) throw new Error('Account creation failed.');
 
-    if (r === 'student') {
-      prof = {
-        ...prof,
-        college_name: customFields.college_name || customFields.college || 'University / Institution',
-        year_of_study: parseInt(customFields.year_of_study) || 3,
-        track: customFields.track ? (typeof customFields.track === 'string' ? { name: customFields.track } : customFields.track) : { name: 'Tech / Web Development' },
-        bio: customFields.bio || 'Building dual-verified commercial project portfolio.',
-        skills: customFields.skills || [],
-        has_completed_onboarding: customFields.has_completed_onboarding || false,
-      };
-    } else if (r === 'mentor') {
-      prof = {
-        ...prof,
-        company: customFields.company || 'Tech Company',
-        designation: customFields.designation || 'Software Engineer',
-        years_experience: parseInt(customFields.years_experience) || 5,
-        expertise_domains: customFields.expertise_domains || ['System Architecture', 'Mentorship'],
-        verified: true,
-      };
-    } else if (r === 'business') {
-      prof = {
-        ...prof,
-        company_name: customFields.company_name || 'Enterprise Partner',
-        industry: customFields.industry || 'Technology',
-        company_size: customFields.company_size || '10-50 Employees',
-        website: customFields.website || '',
-        verified: true,
-      };
+    // Upsert public.users row (never auto-verify mentors or businesses on client)
+    await supabase.from('users').upsert([{
+      id: authUser.id,
+      role: safeRole,
+      full_name: full_name.trim(),
+      email: email.trim(),
+      phone,
+      status: 'active',
+    }]);
+
+    if (safeRole === 'student') {
+      await supabase.from('student_profiles').upsert([{
+        user_id: authUser.id,
+        skills: [],
+      }], { onConflict: 'user_id' });
+    } else if (safeRole === 'mentor') {
+      await supabase.from('mentor_profiles').upsert([{
+        user_id: authUser.id,
+        verified: false,
+      }], { onConflict: 'user_id' });
+    } else if (safeRole === 'business') {
+      await supabase.from('business_profiles').upsert([{
+        user_id: authUser.id,
+        company_name: full_name.trim(),
+        verified: false,
+      }], { onConflict: 'user_id' });
     }
 
-    setUser(u);
-    setProfile(prof);
-    setSession({ user: u });
-    localStorage.setItem('twin_user_session', JSON.stringify({ user: u, profile: prof }));
-
-    // Write record to Supabase public.users and profiles database tables in real-time
-    try {
-      await supabase.from('users').upsert([{
-        id,
-        role: r,
-        full_name: customFields.full_name,
-        email: customFields.email,
-        phone: customFields.phone || ''
-      }]);
-
-      if (r === 'student') {
-        await supabase.from('student_profiles').upsert([{
-          id,
-          user_id: id,
-          college_name: prof.college_name,
-          year_of_study: prof.year_of_study,
-          skills: prof.skills,
-          bio: prof.bio
-        }]);
-      }
-    } catch (dbErr) {
-      console.warn('Supabase DB real-time write note:', dbErr);
+    if (data.session?.access_token) {
+      localStorage.setItem('tc_access_token', data.session.access_token);
     }
+    const hydrated = await fetchUserAndProfile(authUser);
+    setSession(data.session);
+    setUser(hydrated.user);
+    setProfile(hydrated.profile);
+    return {
+      user: hydrated.user,
+      needsEmailConfirmation: !data.session,
+    };
+  }
 
-    setLoading(false);
-    return u;
+  async function resetPassword(email) {
+    if (!email?.trim()) throw new Error('Enter your email address first.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth?mode=login`,
+    });
+    if (error) throw new Error(error.message);
   }
 
   async function updateProfile(updatedFields) {
-    const newProf = { ...profile, ...updatedFields };
-    const newUser = {
+    if (!user?.id) throw new Error('Not authenticated.');
+    const nextUser = {
       ...user,
-      full_name: updatedFields.full_name || user?.full_name,
-      phone: updatedFields.phone || user?.phone,
-      avatar_url: updatedFields.avatar_url !== undefined ? updatedFields.avatar_url : (profile?.avatar_url || user?.avatar_url)
+      full_name: updatedFields.full_name || user.full_name,
+      phone: updatedFields.phone ?? user.phone,
     };
+    const nextProf = { ...profile, ...updatedFields };
+    delete nextProf.verified; // Only admin/server can modify verified status
 
-    if (updatedFields.has_completed_onboarding && newUser?.id) {
-      localStorage.setItem(`survey_completed_${newUser.id}`, 'true');
+    if (updatedFields.has_completed_onboarding) {
+      localStorage.setItem(`survey_completed_${user.id}`, 'true');
     }
 
-    setUser(newUser);
-    setProfile(newProf);
-    localStorage.setItem('twin_user_session', JSON.stringify({ user: newUser, profile: newProf }));
+    setUser(nextUser);
+    setProfile(nextProf);
 
-    if (newUser?.id) {
-      try {
-        await supabase.from('users').upsert([{
-          id: newUser.id,
-          role: newUser.role || 'student',
-          full_name: newUser.full_name,
-          email: newUser.email,
-          phone: newUser.phone || ''
-        }]);
+    await supabase.from('users').upsert([{
+      id: user.id,
+      role: user.role,
+      full_name: nextUser.full_name,
+      email: user.email,
+      phone: nextUser.phone || '',
+    }]);
 
-        if (newUser.role === 'student' || newProf.role === 'student') {
-          await supabase.from('student_profiles').upsert([{
-            id: newUser.id,
-            user_id: newUser.id,
-            college_name: newProf.college_name || '',
-            year_of_study: typeof newProf.year_of_study === 'number' ? newProf.year_of_study : parseInt(newProf.year_of_study) || 1,
-            skills: newProf.skills || [],
-            bio: newProf.bio || ''
-          }]);
-        }
-      } catch (err) {
-        console.warn('Supabase DB profile update note:', err);
-      }
+    if (user.role === 'student') {
+      await supabase.from('student_profiles').upsert([{
+        user_id: user.id,
+        college_name: nextProf.college_name || '',
+        year_of_study: typeof nextProf.year_of_study === 'number'
+          ? nextProf.year_of_study
+          : parseInt(nextProf.year_of_study, 10) || 1,
+        skills: nextProf.skills || [],
+        bio: nextProf.bio || '',
+      }], { onConflict: 'user_id' });
     }
   }
 
   async function signOut() {
+    localStorage.removeItem('tc_access_token');
     localStorage.removeItem('twin_user_session');
     await supabase.auth.signOut().catch(() => {});
     setUser(null);
@@ -260,8 +248,8 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      session, user, profile, loading, dbConnected, signOut,
-      loginAsRole, loginAsDemoUser: loginAsRole, registerAccount, updateProfile
+      session, user, profile, loading, dbConnected,
+      signIn, registerAccount, resetPassword, updateProfile, signOut,
     }}>
       {children}
     </AuthContext.Provider>

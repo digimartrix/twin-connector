@@ -28,29 +28,30 @@ export default function Button({
 
   const variants = {
     primary: `
-      bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white
-      hover:from-[#1D4ED8] hover:to-[#4338CA]
-      shadow-[0_4px_20px_rgba(37,99,235,0.35)] hover:shadow-[0_6px_24px_rgba(37,99,235,0.5)]
+      bg-[#2563EB] text-white border border-white/10
+      hover:bg-[#1D4ED8]
+      shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(37,99,235,0.28)]
+      hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_22px_rgba(37,99,235,0.4)]
     `,
     secondary: `
       bg-white/[0.06] text-white border border-white/[0.1]
       hover:bg-white/[0.1] hover:border-white/[0.2]
     `,
     outline: `
-      bg-transparent text-slate-200 border border-slate-700
-      hover:border-slate-500 hover:text-white hover:bg-white/[0.04]
+      bg-transparent text-slate-200 border border-white/15
+      hover:border-white/30 hover:text-white hover:bg-white/[0.04]
     `,
     ghost: `
       bg-transparent text-slate-400 hover:text-white hover:bg-white/[0.06]
     `,
     success: `
-      bg-emerald-600 text-white hover:bg-emerald-500
-      shadow-[0_4px_16px_rgba(16,185,129,0.3)]
+      bg-[#10B981] text-[#060911] font-bold hover:bg-[#059669] hover:text-white
+      shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_16px_rgba(16,185,129,0.25)]
     `,
     gold: `
-      bg-gradient-to-r from-[#F59E0B] to-[#D97706] text-slate-950 font-bold
-      hover:from-[#D97706] hover:to-[#B45309] hover:text-white
-      shadow-[0_4px_16px_rgba(245,158,11,0.3)]
+      bg-[#F59E0B] text-[#060911] font-bold
+      hover:bg-[#D97706] hover:text-white
+      shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_16px_rgba(245,158,11,0.22)]
     `,
     danger: `
       bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25

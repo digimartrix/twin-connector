@@ -33,7 +33,7 @@ export default function BrowseProjects() {
   });
 
   return (
-    <div className="min-h-screen bg-[#070C18] bg-grid text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui">
       <OfflineBanner />
       <Navbar />
 
@@ -42,7 +42,7 @@ export default function BrowseProjects() {
 
         <main className="flex-1 lg:ml-60 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-6xl">
           {/* Header Banner */}
-          <div className="mb-6 p-6 rounded-3xl bg-[#0E1626] border border-[#00C49F]/30 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mb-6 p-6 rounded-3xl bg-[#0C1220] border border-[#00C49F]/30 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-mono font-bold text-[#00C49F] uppercase tracking-wider block mb-1">
                 COMMERCIAL OPPORTUNITIES · DIGIMARTRIX PLATFORM
@@ -57,14 +57,14 @@ export default function BrowseProjects() {
           </div>
 
           {/* Filters Bar */}
-          <div className="bg-[#0E1626] rounded-3xl border border-white/10 p-5 mb-8 space-y-4">
+          <div className="bg-[#0C1220] rounded-3xl border border-white/10 p-5 mb-8 space-y-4">
             <div className="relative">
               <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type="search"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-[#070C18] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
+                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
                 placeholder="Search commercial briefs by title or tech stack..."
               />
             </div>
@@ -75,7 +75,7 @@ export default function BrowseProjects() {
               </span>
               <button
                 onClick={() => setSelectedTrack(null)}
-                className={`text-xs font-bold px-4 py-1.5 rounded-full border transition-colors cursor-pointer ${!selectedTrack ? 'bg-[#0052FF] text-white border-[#0052FF]' : 'bg-[#070C18] border-white/10 text-slate-400 hover:text-white'}`}
+                className={`text-xs font-bold px-4 py-1.5 rounded-full border transition-colors cursor-pointer ${!selectedTrack ? 'bg-[#0052FF] text-white border-[#0052FF]' : 'bg-[#060911] border-white/10 text-slate-400 hover:text-white'}`}
               >
                 All Tracks
               </button>
@@ -83,7 +83,7 @@ export default function BrowseProjects() {
                 <button
                   key={t}
                   onClick={() => setSelectedTrack(selectedTrack === t ? null : t)}
-                  className={`text-xs font-bold px-4 py-1.5 rounded-full border transition-colors cursor-pointer ${selectedTrack === t ? 'bg-[#00C49F] text-[#070C18] border-[#00C49F]' : 'bg-[#070C18] border-white/10 text-slate-400 hover:text-white'}`}
+                  className={`text-xs font-bold px-4 py-1.5 rounded-full border transition-colors cursor-pointer ${selectedTrack === t ? 'bg-[#00C49F] text-[#060911] border-[#00C49F]' : 'bg-[#060911] border-white/10 text-slate-400 hover:text-white'}`}
                 >
                   {t}
                 </button>

@@ -40,13 +40,13 @@ export default function ProjectCard({ project }) {
               {project.skills_required.slice(0, 3).map((skill) => (
                 <span
                   key={skill}
-                  className="text-[11px] px-3 py-1 rounded-full bg-[#050A18]/80 text-slate-300 border border-white/10 font-medium"
+                  className="text-[11px] px-3 py-1 rounded-full bg-[#060911]/80 text-slate-300 border border-white/10 font-medium"
                 >
                   {skill}
                 </span>
               ))}
               {project.skills_required.length > 3 && (
-                <span className="text-[11px] px-2.5 py-1 rounded-full bg-[#050A18]/80 text-slate-400">
+                <span className="text-[11px] px-2.5 py-1 rounded-full bg-[#060911]/80 text-slate-400">
                   +{project.skills_required.length - 3}
                 </span>
               )}

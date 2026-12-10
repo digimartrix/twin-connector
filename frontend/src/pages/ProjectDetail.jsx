@@ -61,15 +61,15 @@ export default function ProjectDetail() {
   }
 
   if (loading) {
-    return <div className="min-h-screen bg-[#070C18] flex items-center justify-center"><div className="w-10 h-10 border-2 border-[#00C49F] border-t-transparent rounded-full animate-spin" /></div>;
+    return <div className="min-h-screen bg-[#060911] flex items-center justify-center"><div className="w-10 h-10 border-2 border-[#00C49F] border-t-transparent rounded-full animate-spin" /></div>;
   }
   
   if (!proj) {
-    return <div className="min-h-screen bg-[#070C18] flex flex-col items-center justify-center text-white p-8 text-center"><h1 className="text-2xl font-bold mb-4">Project Not Found</h1><Link to="/dashboard" className="text-[#00C49F]">Go to Dashboard</Link></div>;
+    return <div className="min-h-screen bg-[#060911] flex flex-col items-center justify-center text-white p-8 text-center"><h1 className="text-2xl font-bold mb-4">Project Not Found</h1><Link to="/dashboard" className="text-[#00C49F]">Go to Dashboard</Link></div>;
   }
 
   return (
-    <div className="min-h-screen bg-[#070C18] bg-grid text-white font-ui">
+    <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui">
       <OfflineBanner />
       <Navbar />
 
@@ -83,7 +83,7 @@ export default function ProjectDetail() {
 
           <div className="space-y-6">
             {/* Header Card */}
-            <div className="p-8 rounded-3xl bg-[#0E1626] border border-[#00C49F]/30 shadow-2xl space-y-4">
+            <div className="p-8 rounded-3xl bg-[#0C1220] border border-[#00C49F]/30 shadow-2xl space-y-4">
               <div className="flex items-center gap-2">
                 <TrackTag name={proj.track.name} />
                 <span className="text-xs font-mono font-bold text-[#00C49F] bg-[#00C49F]/10 px-3 py-1 rounded-full border border-[#00C49F]/20">
@@ -100,7 +100,7 @@ export default function ProjectDetail() {
             </div>
 
             {/* Brief Body */}
-            <div className="p-8 rounded-3xl bg-[#0E1626] border border-white/10 space-y-6">
+            <div className="p-8 rounded-3xl bg-[#0C1220] border border-white/10 space-y-6">
               <div>
                 <h2 className="text-base font-bold text-white mb-2">Project Overview & Deliverables</h2>
                 <p className="text-xs text-slate-300 leading-relaxed">{proj.description}</p>
@@ -110,7 +110,7 @@ export default function ProjectDetail() {
                 <h2 className="text-base font-bold text-white mb-3">Required Tech Stack & Skills</h2>
                 <div className="flex flex-wrap gap-2">
                   {proj.skills_required.map(s => (
-                    <span key={s} className="text-xs px-3.5 py-1.5 rounded-full bg-[#070C18] text-[#00C49F] border border-[#00C49F]/30 font-semibold">
+                    <span key={s} className="text-xs px-3.5 py-1.5 rounded-full bg-[#060911] text-[#00C49F] border border-[#00C49F]/30 font-semibold">
                       {s}
                     </span>
                   ))}
@@ -167,7 +167,7 @@ export default function ProjectDetail() {
                 required
                 value={workLink}
                 onChange={e => setWorkLink(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#00C49F]"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#00C49F]"
                 placeholder="https://github.com/your-username/project-repo"
               />
             </div>
@@ -179,7 +179,7 @@ export default function ProjectDetail() {
                 required
                 value={coverNote}
                 onChange={e => setCoverNote(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#070C18] border border-white/10 text-white text-sm focus:outline-none focus:border-[#00C49F] resize-none"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#00C49F] resize-none"
                 placeholder="Describe your implementation, features completed, and key accomplishments..."
               />
             </div>

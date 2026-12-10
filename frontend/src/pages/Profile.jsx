@@ -92,7 +92,7 @@ function Grid2({ children }) {
    Main Component
 ─────────────────────────────────────────────────────────────────────── */
 export default function Profile() {
-  const { user, profile, updateProfile, loginAsRole, signOut } = useAuth();
+  const { user, profile, updateProfile, signOut } = useAuth();
   const role = user?.role || 'student';
   const roleMeta = ROLE_META[role] || ROLE_META.student;
   const fileRef = useRef(null);
@@ -102,30 +102,30 @@ export default function Profile() {
   const [fullName,  setFullName]      = useState(profile?.full_name || user?.full_name || '');
   const [email]                       = useState(profile?.email || user?.email || '');
   const [phone,     setPhone]         = useState(profile?.phone || user?.phone || '');
-  const [location,  setLocation]      = useState(profile?.location || 'Krishnagiri, Tamil Nadu');
+  const [location,  setLocation]      = useState(profile?.location || '');
 
   // Student
-  const [college,   setCollege]       = useState(profile?.college_name || 'PSG College of Technology');
-  const [year,      setYear]          = useState(profile?.year_of_study || 3);
-  const [bio,       setBio]           = useState(profile?.bio || 'Full-stack web developer building scalable React applications.');
-  const [skills,    setSkills]        = useState(profile?.skills || ['React', 'Node.js', 'TypeScript', 'PostgreSQL', 'Git']);
+  const [college,   setCollege]       = useState(profile?.college_name || '');
+  const [year,      setYear]          = useState(profile?.year_of_study || 1);
+  const [bio,       setBio]           = useState(profile?.bio || '');
+  const [skills,    setSkills]        = useState(profile?.skills || []);
   const [newSkill,  setNewSkill]      = useState('');
-  const [github,    setGithub]        = useState(profile?.github_url || 'https://github.com/vikram-selvan');
-  const [portfolio, setPortfolio]     = useState(profile?.portfolio_url || 'https://vikram-dev.tech');
+  const [github,    setGithub]        = useState(profile?.github_url || '');
+  const [portfolio, setPortfolio]     = useState(profile?.portfolio_url || '');
 
   // Mentor
-  const [company,      setCompany]      = useState(profile?.company || 'Google');
-  const [designation,  setDesignation]  = useState(profile?.designation || 'Staff Software Engineer');
-  const [yearsExp,     setYearsExp]     = useState(profile?.years_experience || 8);
+  const [company,      setCompany]      = useState(profile?.company || '');
+  const [designation,  setDesignation]  = useState(profile?.designation || '');
+  const [yearsExp,     setYearsExp]     = useState(profile?.years_experience || 0);
   const [linkedin,     setLinkedin]     = useState(profile?.linkedin_url || '');
-  const [availability, setAvailability] = useState(profile?.availability_hours || '4 hours / week');
+  const [availability, setAvailability] = useState(profile?.availability_hours || '');
 
   // Business
-  const [companyName, setCompanyName]   = useState(profile?.company_name || 'Nova Labs');
-  const [industry,    setIndustry]      = useState(profile?.industry || 'SaaS & Enterprise AI');
-  const [companySize, setCompanySize]   = useState(profile?.company_size || '25–50 Employees');
-  const [website,     setWebsite]       = useState(profile?.website || 'https://novalabs.example.com');
-  const [gstin,       setGstin]         = useState(profile?.gstin || '33AAAAA0000A1Z5');
+  const [companyName, setCompanyName]   = useState(profile?.company_name || '');
+  const [industry,    setIndustry]      = useState(profile?.industry || '');
+  const [companySize, setCompanySize]   = useState(profile?.company_size || '');
+  const [website,     setWebsite]       = useState(profile?.website || '');
+  const [gstin,       setGstin]         = useState(profile?.gstin || '');
 
   // Security
   const [oldPass,   setOldPass]         = useState('');

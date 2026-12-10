@@ -66,7 +66,7 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in font-ui">
-      <div className="relative w-full max-w-2xl bg-[#090D16] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-2xl bg-[#060911] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
         
         {/* Modal Header */}
         <div className="p-5 bg-[#0F172A] border-b border-white/10 flex items-center justify-between">
