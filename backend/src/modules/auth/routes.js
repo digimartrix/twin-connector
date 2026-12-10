@@ -7,7 +7,14 @@ const router = express.Router();
 // POST /auth/signup — create auth user + insert into public.users
 router.post('/signup', async (req, res) => {
   try {
-    const { email, password, full_name, phone, role } = req.body;
+    const { email, password, full_name, phone, role } = req.body || {};
+
+    if (!email || !password || !full_name) {
+      return res.status(400).json({ error: 'Email, password, and full name are required.' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
 
     const validRoles = ['student', 'mentor', 'business'];
     if (!validRoles.includes(role)) {
@@ -39,7 +46,7 @@ router.post('/signup', async (req, res) => {
       return res.status(400).json({ error: userError.message });
     }
 
-    res.status(201).json({ message: 'Account created. Please verify your email.', userId });
+    res.status(201).json({ message: 'Account created. You can now log in.', userId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -58,6 +65,17 @@ router.post('/login', async (req, res) => {
       .select('role, full_name, status')
       .eq('id', data.user.id)
       .single();
+
+    if (profile?.status === 'suspended') {
+      return res.status(403).json({ error: 'Account suspended. Contact support.' });
+    }
+
+    if (!data.session) {
+      return res.status(200).json({
+        message: 'Please verify your email before logging in.',
+        user: { id: data.user.id, email: data.user.email, ...profile },
+      });
+    }
 
     res.json({
       access_token: data.session.access_token,
@@ -94,18 +112,26 @@ router.get('/profile/me', requireAuth, async (req, res) => {
   }
 });
 
+// Columns a user may write to their own profile — schema-exact. Everything else
+// (user_id, role, verified, status, and unknown junk columns) is dropped.
+const PROFILE_COLUMNS = {
+  student_profiles: ['college_name', 'year_of_study', 'track_id', 'skills', 'bio', 'resume_url'],
+  mentor_profiles: ['company', 'designation', 'track_id', 'years_experience', 'max_students'],
+  business_profiles: ['company_name', 'industry', 'website'],
+};
+
 // PUT /profile/me — upsert role-specific profile
 router.put('/profile/me', requireAuth, async (req, res) => {
   try {
     const { id, role } = req.user;
-    const updates = req.body;
+    const updates = req.body || {};
 
-    // Update display name on users table if provided
-    if (updates.full_name || updates.phone) {
-      await supabase.from('users').update({
-        full_name: updates.full_name,
-        phone: updates.phone,
-      }).eq('id', id);
+    // Update display fields on users table — only keys actually provided
+    const userPatch = {};
+    if (updates.full_name !== undefined) userPatch.full_name = updates.full_name;
+    if (updates.phone !== undefined) userPatch.phone = updates.phone;
+    if (Object.keys(userPatch).length > 0) {
+      await supabase.from('users').update(userPatch).eq('id', id);
     }
 
     let profileTable;
@@ -114,10 +140,13 @@ router.put('/profile/me', requireAuth, async (req, res) => {
     if (role === 'business') profileTable = 'business_profiles';
 
     if (profileTable) {
-      // Remove verified field — only admin can set it
-      delete updates.verified;
+      // Whitelist columns; user_id always comes from the verified token, never the body
+      const patch = { user_id: id };
+      for (const col of PROFILE_COLUMNS[profileTable]) {
+        if (updates[col] !== undefined) patch[col] = updates[col];
+      }
       const { error } = await supabase.from(profileTable)
-        .upsert({ user_id: id, ...updates }, { onConflict: 'user_id' });
+        .upsert(patch, { onConflict: 'user_id' });
       if (error) return res.status(400).json({ error: error.message });
     }
 

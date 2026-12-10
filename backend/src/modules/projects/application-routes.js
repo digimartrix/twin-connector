@@ -62,8 +62,31 @@ router.get('/', requireAuth, async (req, res) => {
     if (req.user.role === 'student') {
       query = query.eq('student_id', req.user.id);
     } else if (req.user.role === 'business' && project_id) {
+      // Verify the business owns this project before listing its applicants
+      const { data: project } = await supabase
+        .from('projects').select('business_id').eq('id', project_id).single();
+      if (project?.business_id !== req.user.id) {
+        return res.status(403).json({ error: 'Not your project.' });
+      }
       query = query.eq('project_id', project_id);
+    } else if (req.user.role === 'business') {
+      // No filter given: applications across the business's own projects only
+      const { data: projects, error: projErr } = await supabase
+        .from('projects').select('id').eq('business_id', req.user.id);
+      if (projErr) return res.status(400).json({ error: projErr.message });
+      const projectIds = (projects || []).map((p) => p.id);
+      if (projectIds.length === 0) return res.json([]);
+      query = query.in('project_id', projectIds);
+    } else if (req.user.role === 'mentor') {
+      // Mentors see applications from their active students only
+      const { data: mships, error: mshipErr } = await supabase
+        .from('mentorships').select('student_id').eq('mentor_id', req.user.id).eq('status', 'active');
+      if (mshipErr) return res.status(400).json({ error: mshipErr.message });
+      const studentIds = (mships || []).map((m) => m.student_id);
+      if (studentIds.length === 0) return res.json([]);
+      query = query.in('student_id', studentIds);
     }
+    // admin sees all
 
     const { data, error } = await query.order('created_at', { ascending: false });
     if (error) return res.status(400).json({ error: error.message });

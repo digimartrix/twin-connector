@@ -23,7 +23,7 @@ export default function NotificationItem({ notification }) {
         transition-colors hover:bg-white/5
       `}
     >
-      <span className="text-2xl flex-shrink-0 mt-0.5">{type.icon}</span>
+      <span aria-hidden="true" className="text-2xl flex-shrink-0 mt-0.5">{type.icon}</span>
       <div className="flex-1 min-w-0">
         <p className="text-[13.5px] text-slate-200 leading-snug">{notification.message}</p>
         <p className="font-mono text-[11px] text-slate-500 mt-1">{timeStr}</p>

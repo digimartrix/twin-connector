@@ -1,6 +1,35 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
+/* Design tokens (Tailwind v4). Values serve the dark-only theme: every
+   color token below must stay readable on #060911 surfaces. */
+@theme {
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-display: 'Outfit', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+
+  --radius-card: 24px;
+  --radius-section: 28px;
+  --radius-pill: 9999px;
+
+  --color-growth-teal: #00C49F;
+  --color-seal-gold: #F59E0B;
+  --color-seal-gold-dark: #FBBF24;
+  --color-ink-navy: #E8EDF5;
+  --color-canvas-grey: #0C1220;
+  --color-alert-coral: #FF6B6B;
+
+  --text-body: 0.875rem;
+  --text-caption: 0.6875rem;
+
+  --animate-fade-in: fade-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
 :root {
   color-scheme: dark;
   --surface-canvas: #060911;
@@ -46,21 +75,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 50px -20px rgba(0, 0, 0, 0.7);
   border-radius: 20px;
-}
-
-.glass-card {
-  background: #0C1220;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  border-radius: 16px;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
-}
-
-.glass-card:hover {
-  border-color: rgba(37, 99, 235, 0.35);
-  background: #111A2E;
-  transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 32px -12px rgba(0, 0, 0, 0.65);
 }
 
 /* ── Motion Primitives (GPU-accelerated) ───────────────────────────────────── */
@@ -125,6 +139,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
+  .animate-fade-in,
   .animate-float-slow,
   .animate-pulse-ring,
   .animate-dash-flow {

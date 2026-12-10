@@ -5,6 +5,7 @@ import authRoutes from './modules/auth/routes.js';
 import mentorshipRoutes from './modules/mentorship/routes.js';
 import projectRoutes from './modules/projects/routes.js';
 import submissionRoutes from './modules/submissions/routes.js';
+import { generalRateLimit } from './middleware/rateLimit.js';
 
 dotenv.config();
 
@@ -29,7 +30,9 @@ const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
 app.use(cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin)) {
+    // Explicit allowlist only (FRONTEND_URL, comma-separated). No wildcard
+    // subdomain matching — add preview URLs to FRONTEND_URL explicitly.
+    if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
     return callback(new Error(`CORS blocked for origin: ${origin}`));
@@ -43,7 +46,8 @@ app.get(['/health', '/api/health', '/api'], (_req, res) => res.json({ status: 'o
 
 // ─── Route modules (Mounted at both / and /api/) ──────────────────
 const router = express.Router();
-router.use('/auth',        authRoutes);
+// Throttle auth (signup/login brute-force protection) on both mount points
+router.use('/auth',        generalRateLimit, authRoutes);
 router.use('/mentorships', mentorshipRoutes);
 router.use('/projects',    projectRoutes);
 router.use('/submissions', submissionRoutes);

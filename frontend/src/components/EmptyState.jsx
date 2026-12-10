@@ -50,7 +50,7 @@ export default function EmptyState({ preset, icon, title, description, action, c
       `}
       role="status"
     >
-      <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-3xl mb-4 shadow-[0_0_20px_rgba(255,255,255,0.05)]">
+      <div aria-hidden="true" className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-3xl mb-4 shadow-[0_0_20px_rgba(255,255,255,0.05)]">
         {displayIcon}
       </div>
       <h3 className="text-[18px] font-bold text-white mb-2">{displayTitle}</h3>

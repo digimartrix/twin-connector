@@ -66,6 +66,23 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET /projects/mine (business dashboard) — business sees their own projects.
+// NOTE: must be defined BEFORE /:id so Express matches 'mine' here, not as an id.
+router.get('/mine', requireAuth, requireRole('business'), async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*, track:tracks(name, accent_hex)')
+      .eq('business_id', req.user.id)
+      .order('created_at', { ascending: false });
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /projects/:id — project detail
 router.get('/:id', async (req, res) => {
   try {
@@ -159,22 +176,6 @@ router.post('/:id/submit', requireAuth, requireRole('student'), applyRateLimit, 
 
     if (error) return res.status(400).json({ error: error.message });
     res.status(201).json(data);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// GET /projects (business dashboard) — business sees their own projects
-router.get('/mine', requireAuth, requireRole('business'), async (req, res) => {
-  try {
-    const { data, error } = await supabase
-      .from('projects')
-      .select('*, track:tracks(name, accent_hex)')
-      .eq('business_id', req.user.id)
-      .order('created_at', { ascending: false });
-
-    if (error) return res.status(400).json({ error: error.message });
-    res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

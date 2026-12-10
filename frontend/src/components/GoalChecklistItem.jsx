@@ -33,11 +33,11 @@ export default function GoalChecklistItem({ goal, onToggle, canToggle = false })
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <p className={`text-body ${isDone ? 'line-through text-slate/60' : 'text-slate'}`}>
+        <p className={`text-body ${isDone ? 'line-through text-slate-400/60' : 'text-slate-300'}`}>
           {goal.goal_text}
         </p>
         {goal.due_date && (
-          <div className={`flex items-center gap-1 mt-1 text-caption ${isOverdue ? 'text-alert-coral' : 'text-slate/50'}`}>
+          <div className={`flex items-center gap-1 mt-1 text-caption ${isOverdue ? 'text-alert-coral' : 'text-slate-400/50'}`}>
             <Calendar size={11} />
             <span>
               {isOverdue ? 'Overdue · ' : ''}

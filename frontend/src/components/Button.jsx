@@ -18,6 +18,7 @@ export default function Button({
     inline-flex items-center justify-center font-ui font-semibold rounded-xl
     transition-all duration-200 cursor-pointer select-none active:scale-[0.98]
     disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060911]
   `;
 
   const sizes = {

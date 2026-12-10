@@ -91,9 +91,9 @@ export async function autoAssignRealTimeMentor(studentId, studentTrack = 'Tech /
     // 6. Create default starter goals in Supabase
     if (newMentorship) {
       await supabase.from('mentor_goals').insert([
-        { student_id: studentId, title: 'Complete talent profile & skill survey', status: 'done', mentorship_id: newMentorship.id },
-        { student_id: studentId, title: 'Select & apply to first commercial project', status: 'open', mentorship_id: newMentorship.id },
-        { student_id: studentId, title: 'Submit code deliverable for mentor endorsement', status: 'open', mentorship_id: newMentorship.id }
+        { mentorship_id: newMentorship.id, goal_text: 'Complete talent profile & skill survey', status: 'done' },
+        { mentorship_id: newMentorship.id, goal_text: 'Select & apply to first commercial project', status: 'open' },
+        { mentorship_id: newMentorship.id, goal_text: 'Submit code deliverable for mentor endorsement', status: 'open' }
       ]);
     }
 

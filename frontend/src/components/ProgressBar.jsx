@@ -23,7 +23,10 @@ export default function ProgressBar({ value = 0, max = 100, label, showPercent =
       <div
         className="w-full h-2.5 rounded-full overflow-hidden bg-[#060911] p-0.5 border border-white/10"
         role="progressbar"
-        aria-valuenow={value}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={label || 'Progress'}
       >
         <div
           className="h-full rounded-full transition-all duration-300"

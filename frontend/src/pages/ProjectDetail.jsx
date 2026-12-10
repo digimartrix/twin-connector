@@ -1,6 +1,6 @@
-// Project Detail + Apply — Dark brief viewer with auto-mapping across Business & Mentor queues
-import React, { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+// Project Detail + Apply — Dark brief viewer with Apply → Accept → Submit gate
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Calendar, Building2, ExternalLink, ArrowLeft, CheckCircle2, Send, ShieldCheck, Code, Globe } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
@@ -11,21 +11,26 @@ import Modal from '../components/Modal';
 import TrackTag from '../components/TrackTag';
 import OfflineBanner from '../components/OfflineBanner';
 import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 
 
 
 export default function ProjectDetail() {
   const { id } = useParams();
-  const { user, profile } = useAuth();
-  const [applyModal, setApplyModal] = useState(false);
-  const [coverNote,  setCoverNote]  = useState('');
-  const [workLink,   setWorkLink]   = useState('https://github.com/example/my-project-deliverable');
-  const [applied,    setApplied]    = useState(false);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [applyModal,  setApplyModal]  = useState(false);
+  const [submitModal, setSubmitModal] = useState(false);
+  const [coverNote,   setCoverNote]   = useState('');
+  const [workLink,    setWorkLink]    = useState('');
+  const [actionError, setActionError] = useState('');
 
-  const [proj, setProj] = React.useState(null);
-  const [loading, setLoading] = React.useState(true);
+  const [proj, setProj] = useState(null);
+  const [application, setApplication] = useState(null);
+  const [submission, setSubmission] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  React.useEffect(() => {
+  useEffect(() => {
     async function loadProject() {
       if (!id) return;
       try {
@@ -34,8 +39,20 @@ export default function ProjectDetail() {
           track:tracks(name),
           business_profile:business_profiles!business_id(company_name, website, verified)
         `).eq('id', id).single();
-        
+
         if (data) setProj(data);
+
+        // Load this student's application + submission state for the gate
+        if (user?.id && user?.role === 'student') {
+          const { data: appData } = await supabase.from('applications')
+            .select('id, status, created_at')
+            .eq('project_id', id).eq('student_id', user.id).maybeSingle();
+          if (appData) setApplication(appData);
+          const { data: subData } = await supabase.from('submissions')
+            .select('id, work_link, created_at')
+            .eq('project_id', id).eq('student_id', user.id).maybeSingle();
+          if (subData) setSubmission(subData);
+        }
       } catch (err) {
         console.error('Failed to load project details:', err);
       } finally {
@@ -43,21 +60,45 @@ export default function ProjectDetail() {
       }
     }
     loadProject();
-  }, [id]);
+  }, [id, user?.id, user?.role]);
 
-  async function handleApplySubmit(e) {
+  // Step 1: student applies with a cover note (backend checks duplicates + open status)
+  async function handleApply(e) {
     e.preventDefault();
+    setActionError('');
     if (!user?.id || !proj?.id) return;
+    try {
+      const app = await api.post(`/projects/${proj.id}/apply`, { cover_note: coverNote });
+      setApplication(app);
+      setApplyModal(false);
+      setCoverNote('');
+    } catch (err) {
+      // Already applied (e.g. from another device) — sync state instead of erroring
+      if (/already applied/i.test(err.message)) {
+        setApplyModal(false);
+        const { data } = await supabase.from('applications')
+          .select('id, status, created_at')
+          .eq('project_id', proj.id).eq('student_id', user.id).maybeSingle();
+        if (data) setApplication(data);
+        return;
+      }
+      setActionError(err.message);
+    }
+  }
 
-    // INSERT REAL SUBMISSION INTO SUPABASE
-    await supabase.from('submissions').insert([{
-      project_id: proj.id,
-      student_id: user.id,
-      work_link: workLink,
-    }]);
-
-    setApplied(true);
-    setApplyModal(false);
+  // Step 2: accepted student submits work (backend requires accepted application)
+  async function handleSubmitWork(e) {
+    e.preventDefault();
+    setActionError('');
+    if (!user?.id || !proj?.id) return;
+    try {
+      const sub = await api.post(`/projects/${proj.id}/submit`, { work_link: workLink });
+      setSubmission(sub);
+      setSubmitModal(false);
+      setWorkLink('');
+    } catch (err) {
+      setActionError(err.message);
+    }
   }
 
   if (loading) {
@@ -85,17 +126,17 @@ export default function ProjectDetail() {
             {/* Header Card */}
             <div className="p-8 rounded-3xl bg-[#0C1220] border border-[#00C49F]/30 shadow-2xl space-y-4">
               <div className="flex items-center gap-2">
-                <TrackTag name={proj.track.name} />
+                <TrackTag name={proj.track?.name || 'General'} />
                 <span className="text-xs font-mono font-bold text-[#00C49F] bg-[#00C49F]/10 px-3 py-1 rounded-full border border-[#00C49F]/20">
-                  OPEN FOR CANDIDATES
+                  {proj.status === 'open' ? 'OPEN FOR CANDIDATES' : (proj.status || 'open').replace('_', ' ').toUpperCase()}
                 </span>
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-bold text-white">{proj.title}</h1>
 
               <div className="flex flex-wrap items-center gap-6 text-xs text-slate-400 pt-2 border-t border-white/10">
-                <span className="flex items-center gap-1.5"><Building2 size={15} className="text-[#0052FF]" /> Client: <strong className="text-white">{proj.business_profile.company_name}</strong></span>
-                <span className="flex items-center gap-1.5"><Calendar size={15} className="text-[#FF9F1C]" /> Deadline: {proj.deadline}</span>
+                <span className="flex items-center gap-1.5"><Building2 size={15} className="text-[#0052FF]" /> Client: <strong className="text-white">{proj.business_profile?.company_name || 'Company'}</strong></span>
+                <span className="flex items-center gap-1.5"><Calendar size={15} className="text-[#FF9F1C]" /> Deadline: {proj.deadline || 'Flexible'}</span>
               </div>
             </div>
 
@@ -109,7 +150,7 @@ export default function ProjectDetail() {
               <div>
                 <h2 className="text-base font-bold text-white mb-3">Required Tech Stack & Skills</h2>
                 <div className="flex flex-wrap gap-2">
-                  {proj.skills_required.map(s => (
+                  {(proj.skills_required || []).map(s => (
                     <span key={s} className="text-xs px-3.5 py-1.5 rounded-full bg-[#060911] text-[#00C49F] border border-[#00C49F]/30 font-semibold">
                       {s}
                     </span>
@@ -131,19 +172,58 @@ export default function ProjectDetail() {
                 </ul>
               </div>
 
-              <div className="pt-4 border-t border-white/10 flex items-center justify-between">
-                {applied ? (
+              <div className="pt-4 border-t border-white/10">
+                {actionError && (
+                  <div className="mb-4 p-3 rounded-xl bg-[#FF5A5A]/10 border border-[#FF5A5A]/30 text-xs text-[#FF8A8A]">
+                    {actionError}
+                  </div>
+                )}
+                {!user?.id ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <Button size="lg" onClick={() => navigate('/auth')} icon={<Send size={16} />}>
+                      Log in to Apply
+                    </Button>
+                    <p className="text-[11px] text-slate-400">You need a student account to apply to this brief.</p>
+                  </div>
+                ) : user?.role !== 'student' ? (
+                  <p className="text-xs text-slate-400">Only student accounts can apply to project briefs.</p>
+                ) : submission ? (
                   <div className="p-4 rounded-2xl bg-[#00C49F]/10 border border-[#00C49F]/30 text-xs text-[#00C49F] space-y-1">
                     <p className="font-bold flex items-center gap-2">
-                      <CheckCircle2 size={16} /> Work Submitted & Auto-Mapped across Company & Mentor Queues!
+                      <CheckCircle2 size={16} /> Work Submitted! Waiting for company rating & mentor endorsement.
                     </p>
                     <p className="text-slate-300 text-[11px]">
-                      Check your mentor dashboard or business dashboard to see your submission waiting in real-time.
+                      Your deliverable is now in the company and mentor review queues.
                     </p>
                   </div>
+                ) : application?.status === 'accepted' ? (
+                  <div className="space-y-3">
+                    <div className="p-4 rounded-2xl bg-[#0052FF]/10 border border-[#0052FF]/30 text-xs space-y-1">
+                      <p className="font-bold flex items-center gap-2 text-[#6B9BFF]">
+                        <CheckCircle2 size={16} /> Application Accepted! You can now submit your work.
+                      </p>
+                      <p className="text-slate-300 text-[11px]">
+                        {proj.business_profile?.company_name || 'The company'} approved your application. Build the deliverable and submit the link below.
+                      </p>
+                    </div>
+                    <Button size="lg" onClick={() => setSubmitModal(true)} icon={<Send size={16} />}>
+                      Submit Work
+                    </Button>
+                  </div>
+                ) : application ? (
+                  <div className="p-4 rounded-2xl bg-[#FF9F1C]/10 border border-[#FF9F1C]/30 text-xs space-y-1">
+                    <p className="font-bold flex items-center gap-2 text-[#FF9F1C]">
+                      <CheckCircle2 size={16} /> Application Sent — Waiting for company approval
+                    </p>
+                    <p className="text-slate-300 text-[11px]">
+                      {proj.business_profile?.company_name || 'The company'} will review your cover note. You'll be able to submit work once accepted.
+                    </p>
+                  </div>
+                ) : proj.status !== 'open' ? (
+                  <p className="text-xs text-slate-400">This project is no longer accepting applications.</p>
                 ) : (
                   <Button size="lg" onClick={() => setApplyModal(true)} icon={<Send size={16} />}>
-                    Submit Work to Company Brief
+                    Apply to this Brief
                   </Button>
                 )}
               </div>
@@ -152,12 +232,44 @@ export default function ProjectDetail() {
         </main>
       </div>
 
-      {/* Cover Note Modal */}
+      {/* Apply Modal — cover note only; work comes after acceptance */}
       {applyModal && (
-        <Modal title="Submit Project Deliverable" onClose={() => setApplyModal(false)}>
-          <form onSubmit={handleApplySubmit} className="space-y-4">
+        <Modal title="Apply to this Brief" onClose={() => setApplyModal(false)}>
+          <form onSubmit={handleApply} className="space-y-4">
             <p className="text-xs text-slate-300">
-              Submitting work for <strong className="text-white">{proj.title}</strong> at <strong className="text-[#00C49F]">{proj.business_profile.company_name}</strong>.
+              Applying for <strong className="text-white">{proj.title}</strong> at <strong className="text-[#00C49F]">{proj.business_profile?.company_name || 'Company'}</strong>.
+            </p>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Cover Note — why are you a good fit? *</label>
+              <textarea
+                rows={4}
+                required
+                value={coverNote}
+                onChange={e => setCoverNote(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#00C49F] resize-none"
+                placeholder="Tell the company about your skills and why you want this project..."
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button type="button" variant="ghost" onClick={() => setApplyModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" icon={<Send size={14} />}>
+                Send Application
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Submit Modal — deliverable link, only after acceptance */}
+      {submitModal && (
+        <Modal title="Submit Project Deliverable" onClose={() => setSubmitModal(false)}>
+          <form onSubmit={handleSubmitWork} className="space-y-4">
+            <p className="text-xs text-slate-300">
+              Submitting work for <strong className="text-white">{proj.title}</strong> at <strong className="text-[#00C49F]">{proj.business_profile?.company_name || 'Company'}</strong>.
             </p>
 
             <div>
@@ -172,24 +284,12 @@ export default function ProjectDetail() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Cover Note & Summary of Work *</label>
-              <textarea
-                rows={4}
-                required
-                value={coverNote}
-                onChange={e => setCoverNote(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#00C49F] resize-none"
-                placeholder="Describe your implementation, features completed, and key accomplishments..."
-              />
-            </div>
-
             <div className="flex items-center justify-end gap-3 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setApplyModal(false)}>
+              <Button type="button" variant="ghost" onClick={() => setSubmitModal(false)}>
                 Cancel
               </Button>
               <Button type="submit" icon={<Send size={14} />}>
-                Auto-Submit & Route to Business & Mentor
+                Submit Work for Review
               </Button>
             </div>
           </form>

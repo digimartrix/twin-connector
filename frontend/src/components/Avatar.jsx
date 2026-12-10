@@ -38,7 +38,7 @@ export default function Avatar({ name = '', src, size = 'md', className = '' }) 
       aria-label={displayName}
       className={`
         rounded-full flex items-center justify-center font-ui font-semibold
-        bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#18233C] text-[#10B981]
+        bg-[#0F172A] text-[#10B981]
         border border-[#10B981]/30 shadow-[0_0_12px_rgba(16,185,129,0.2)] select-none
         ${sizes[size]} ${className}
       `}

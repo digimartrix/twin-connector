@@ -7,6 +7,7 @@ import {
   Brain, Zap, Lock, Route
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { runPlatformIntelligence, rankProjectsForStudent } from '../lib/platformIntelligence';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
@@ -24,8 +25,6 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
 import logoImg from '../assets/logo.png';
-import { autoMapMentorForStudent, getMasterState } from '../lib/autoDataMapper';
-import { autoAssignRealTimeMentor } from '../lib/realtimeMatcher';
 
 import OnboardingSurveyModal from '../components/OnboardingSurveyModal';
 
@@ -53,7 +52,11 @@ export default function StudentDashboard() {
   const [mentor, setMentor] = useState(null);
   const [mentorProfile, setMentorProfile] = useState(null);
   const [goals, setGoals] = useState([]);
-  const [newGoalTitle, setNewGoalTitle] = useState('');
+  const [mentorshipId, setMentorshipId] = useState(null);
+  const [mentorshipStatus, setMentorshipStatus] = useState(null);
+  const [requesting, setRequesting] = useState(false);
+  const [mentorMsg, setMentorMsg] = useState('');
+  const [goalsError, setGoalsError] = useState('');
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedTrack, setSelectedTrack] = useState(null);
@@ -75,6 +78,53 @@ export default function StudentDashboard() {
   const [selectedTrackId, setSelectedTrackId] = useState(profile?.track_id || '');
   const [profYear, setProfYear] = useState(profile?.year_of_study || 3);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Load own mentorship in any state — active shows the mentor, pending shows queue status
+  async function loadMentorship() {
+    if (!user?.id) return;
+    const { data } = await supabase.from('mentorships')
+      .select('*, mentor:users!mentorships_mentor_id_fkey(*), mentor_profile:mentor_profiles!mentorships_mentor_id_fkey(*)')
+      .eq('student_id', user.id)
+      .in('status', ['pending', 'active'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!data) {
+      setMentor(null);
+      setMentorProfile(null);
+      setMentorshipId(null);
+      setMentorshipStatus(null);
+      return;
+    }
+    setMentorshipStatus(data.status);
+    setMentorshipId(data.id);
+    if (data.status === 'active' && data.mentor) {
+      setMentor(data.mentor);
+      if (data.mentor_profile && data.mentor_profile.length > 0) {
+        setMentorProfile(data.mentor_profile[0]);
+      }
+    }
+  }
+
+  // Student requests mentorship — an admin assigns a verified mentor later
+  async function requestMentorship(trackId = null) {
+    if (!user?.id || requesting) return;
+    setRequesting(true);
+    setMentorMsg('');
+    try {
+      await api.post('/mentorships/request', { track_id: trackId || profile?.track_id || null });
+      setMentorshipStatus('pending');
+      setMentorMsg('Request sent! An admin will assign a verified mentor soon.');
+    } catch (err) {
+      if (/already have/i.test(err.message)) {
+        loadMentorship();
+      } else {
+        setMentorMsg(`Request failed: ${err.message}`);
+      }
+    } finally {
+      setRequesting(false);
+    }
+  }
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -117,31 +167,10 @@ export default function StudentDashboard() {
         });
 
       // 2. Fetch or Auto-Assign mentor assignment in real-time
-      supabase.from('mentorships').select('*, mentor:users!mentorships_mentor_id_fkey(*), mentor_profile:mentor_profiles!mentorships_mentor_id_fkey(*)')
-        .eq('student_id', user.id).eq('status', 'active').maybeSingle()
-        .then(async ({data}) => {
-          if (data && data.mentor) {
-            setMentor(data.mentor);
-            if(data.mentor_profile && data.mentor_profile.length > 0) {
-              setMentorProfile(data.mentor_profile[0]);
-            }
-          } else {
-            // AUTOMATIC REAL-TIME MATCHING: Trigger automatic pairing in Supabase
-            const assigned = await autoAssignRealTimeMentor(user.id, profile?.track?.name);
-            if (assigned && assigned.mentor) {
-              setMentor(assigned.mentor);
-              if (assigned.mentor_profile && assigned.mentor_profile.length > 0) {
-                setMentorProfile(assigned.mentor_profile[0]);
-              }
-            }
-          }
-        });
+      // 2. Load own mentorship (pending or active) — assignment is done by admins
+      loadMentorship();
 
-      // 3. Fetch goals
-      supabase.from('mentor_goals').select('*').eq('student_id', user.id)
-        .then(({data}) => {
-          if(data) setGoals(data);
-        });
+      // 3. Goals load in the dedicated mentorship-scoped effect below
 
       // 4. Fetch submissions (for verified projects count)
       supabase.from('submissions').select('id', { count: 'exact' })
@@ -152,14 +181,7 @@ export default function StudentDashboard() {
 
       // 5. Realtime DB Listener for live updates
       const channel = supabase.channel(`student_realtime_${user.id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorships', filter: `student_id=eq.${user.id}` }, () => {
-          supabase.from('mentorships').select('*, mentor:users!mentorships_mentor_id_fkey(*)')
-            .eq('student_id', user.id).eq('status', 'active').maybeSingle()
-            .then(({ data }) => { if (data?.mentor) setMentor(data.mentor); });
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_goals', filter: `student_id=eq.${user.id}` }, () => {
-          supabase.from('mentor_goals').select('*').eq('student_id', user.id).then(({ data }) => { if (data) setGoals(data); });
-        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorships', filter: `student_id=eq.${user.id}` }, loadMentorship)
         .subscribe();
 
       return () => {
@@ -167,6 +189,23 @@ export default function StudentDashboard() {
       };
     }
   }, [searchParams, user, profile]);
+
+  // Goals are scoped to the active mentorship (mentor_goals.mentorship_id)
+  useEffect(() => {
+    if (!mentorshipId) return;
+    async function loadGoals() {
+      const { data } = await supabase.from('mentor_goals')
+        .select('*')
+        .eq('mentorship_id', mentorshipId)
+        .order('due_date', { ascending: true });
+      if (data) setGoals(data);
+    }
+    loadGoals();
+    const channel = supabase.channel(`student_goals_${mentorshipId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_goals', filter: `mentorship_id=eq.${mentorshipId}` }, loadGoals)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [mentorshipId]);
 
   const handleOnboardingComplete = async (surveyData) => {
     if (user?.id) {
@@ -181,12 +220,10 @@ export default function StudentDashboard() {
     setProfBio(surveyData.bio);
     setShowSurvey(false);
 
-    // Perform immediate real-time auto-matching on survey submit!
+    // Send a mentorship request on survey submit — an admin assigns the mentor
     if (user?.id) {
-      const assigned = await autoAssignRealTimeMentor(user.id, surveyData.track?.name);
-      if (assigned && assigned.mentor) {
-        setMentor(assigned.mentor);
-      }
+      const picked = tracksList.find(t => t.name === surveyData.track?.name);
+      await requestMentorship(picked?.id || null);
     }
   };
 
@@ -215,8 +252,16 @@ export default function StudentDashboard() {
     setSearchParams({ tab: t });
   }
 
-  function toggleGoal(goalId) {
-    setGoals(prev => prev.map(g => g.id === goalId ? { ...g, status: g.status === 'done' ? 'open' : 'done' } : g));
+  async function toggleGoal(goalId) {
+    const prev = goals;
+    setGoals(prev => prev.map(g => g.id === goalId ? { ...g, status: 'done' } : g));
+    setGoalsError('');
+    try {
+      await api.put(`/goals/${goalId}/complete`, {});
+    } catch (err) {
+      setGoals(prev);
+      setGoalsError(`Could not save: ${err.message}`);
+    }
   }
 
   function handleAddSkill() {
@@ -437,8 +482,33 @@ export default function StudentDashboard() {
                   <p className="text-[11px] text-slate-400 ml-6">Your paired practitioner for milestone reviews and technical sign-off.</p>
                 </div>
 
+                {mentorMsg && (
+                  <div className="mb-3 p-3 rounded-xl bg-[#3B82F6]/10 border border-[#3B82F6]/30 text-xs text-slate-200">
+                    {mentorMsg}
+                  </div>
+                )}
                 {mentor ? (
                   <MentorCard mentor={mentor} mentorProfile={mentorProfile} />
+                ) : mentorshipStatus === 'pending' ? (
+                  <div className="p-6 rounded-2xl bg-[#0F172A] border border-[#FF9F1C]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-2xl bg-[#FF9F1C]/15 border border-[#FF9F1C]/30 flex items-center justify-center text-[#FF9F1C]">
+                        <UserCheck size={22} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <h3 className="text-base font-bold text-white">Mentor Request Pending</h3>
+                          <span className="text-[10px] font-mono font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 border border-[#FF9F1C]/30 px-2.5 py-0.5 rounded-full uppercase">IN REVIEW</span>
+                        </div>
+                        <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
+                          Your request is with our admin team. A verified industry mentor will be assigned soon — you can browse projects meanwhile.
+                        </p>
+                      </div>
+                    </div>
+                    <Button variant="primary" size="sm" onClick={() => switchTab('projects')} icon={<Search size={14} />}>
+                      Browse Projects & Apply
+                    </Button>
+                  </div>
                 ) : (
                   <div className="p-6 rounded-2xl bg-[#0F172A] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
@@ -447,16 +517,15 @@ export default function StudentDashboard() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <h3 className="text-base font-bold text-white">No Industry Mentor Assigned Yet</h3>
-                          <span className="text-[10px] font-mono font-bold text-slate-400 bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full uppercase">PENDING MATCH</span>
+                          <h3 className="text-base font-bold text-white">No Industry Mentor Yet</h3>
                         </div>
                         <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
-                          You will be matched with a verified practitioner (Google, Amazon, Adobe, Stripe) by our Admin Engine as soon as you pick your first project!
+                          Request a mentor and our admin team will match you with a verified industry practitioner for milestone reviews and sign-off.
                         </p>
                       </div>
                     </div>
-                    <Button variant="primary" size="sm" onClick={() => switchTab('projects')} icon={<Search size={14} />}>
-                      Browse Projects & Apply
+                    <Button variant="primary" size="sm" onClick={() => requestMentorship()} disabled={requesting} icon={<UserCheck size={14} />}>
+                      {requesting ? 'Sending…' : 'Request a Mentor'}
                     </Button>
                   </div>
                 )}
@@ -472,36 +541,14 @@ export default function StudentDashboard() {
                 <div className="glass-panel p-6">
                   <ProgressBar value={doneGoals} max={totalGoals || 1} label={`${totalGoals - doneGoals} goal${totalGoals - doneGoals !== 1 ? 's' : ''} remaining`} />
                   
-                  {/* Add custom goal input */}
-                  <div className="mt-4 flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Add custom milestone or deliverable task..."
-                      value={newGoalTitle}
-                      onChange={e => setNewGoalTitle(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' && newGoalTitle.trim()) {
-                          e.preventDefault();
-                          setGoals(prev => [...prev, { id: 'g-' + Date.now(), title: newGoalTitle.trim(), due_date: '2026-08-30', status: 'open' }]);
-                          setNewGoalTitle('');
-                        }
-                      }}
-                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-[#3B82F6]"
-                    />
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => {
-                        if (newGoalTitle.trim()) {
-                          setGoals(prev => [...prev, { id: 'g-' + Date.now(), title: newGoalTitle.trim(), due_date: '2026-08-30', status: 'open' }]);
-                          setNewGoalTitle('');
-                        }
-                      }}
-                      icon={<Plus size={14} />}
-                    >
-                      Add Goal
-                    </Button>
-                  </div>
+                  {goalsError && (
+                    <div className="mt-4 p-3 rounded-xl bg-[#FF5A5A]/10 border border-[#FF5A5A]/30 text-xs text-[#FF8A8A]">
+                      {goalsError}
+                    </div>
+                  )}
+                  <p className="mt-4 text-[11px] text-slate-500">
+                    Goals are assigned by your mentor — tick one off when you finish it and it saves automatically.
+                  </p>
 
                   <div className="mt-5 divide-y divide-white/[0.06]">
                     {goals.length > 0 ? (
@@ -510,7 +557,7 @@ export default function StudentDashboard() {
                       ))
                     ) : (
                       <div className="py-6 text-center text-xs text-slate-500">
-                        No active deliverables yet. Add your first goal above or apply to a company project!
+                        No goals assigned yet — your mentor will add milestones here, or apply to a company project!
                       </div>
                     )}
                   </div>

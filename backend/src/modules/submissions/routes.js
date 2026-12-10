@@ -15,8 +15,64 @@ router.get('/', requireAuth, async (req, res) => {
       student:users!student_id(id, full_name)
     `);
 
-    if (role === 'student') query = query.eq('student_id', id);
-    // business and mentor filtering handled by RLS
+    if (role === 'student') {
+      query = query.eq('student_id', id);
+    } else if (role === 'business') {
+      // Only submissions on the business's own projects (service-role bypasses RLS)
+      const { data: projects, error: projErr } = await supabase
+        .from('projects').select('id').eq('business_id', id);
+      if (projErr) return res.status(400).json({ error: projErr.message });
+      const projectIds = (projects || []).map((p) => p.id);
+      if (projectIds.length === 0) return res.json([]);
+      query = query.in('project_id', projectIds);
+    } else if (role === 'mentor') {
+      // Only submissions from the mentor's active students
+      const { data: mships, error: mshipErr } = await supabase
+        .from('mentorships').select('student_id').eq('mentor_id', id).eq('status', 'active');
+      if (mshipErr) return res.status(400).json({ error: mshipErr.message });
+      const studentIds = (mships || []).map((m) => m.student_id);
+      if (studentIds.length === 0) return res.json([]);
+      query = query.in('student_id', studentIds);
+    }
+    // admin sees all
+
+    const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /submissions/needs-review — for business/mentor dashboards.
+// NOTE: must be defined BEFORE /:id so Express matches 'needs-review' here, not as an id.
+router.get('/needs-review', requireAuth, async (req, res) => {
+  try {
+    const { id, role } = req.user;
+    let query = supabase.from('submissions').select(`
+      *,
+      project:projects(id, title),
+      student:users!student_id(id, full_name)
+    `);
+
+    if (role === 'business') {
+      // Submissions on business's projects that have no rating yet.
+      // .in() needs a resolved id array, not a query builder.
+      const { data: projects, error: projErr } = await supabase
+        .from('projects').select('id').eq('business_id', id);
+      if (projErr) return res.status(400).json({ error: projErr.message });
+      const projectIds = (projects || []).map((p) => p.id);
+      if (projectIds.length === 0) return res.json([]);
+      query = query.is('business_rating', null).in('project_id', projectIds);
+    } else if (role === 'mentor') {
+      // Submissions from mentor's students not yet endorsed.
+      const { data: mships, error: mshipErr } = await supabase
+        .from('mentorships').select('student_id').eq('mentor_id', id).eq('status', 'active');
+      if (mshipErr) return res.status(400).json({ error: mshipErr.message });
+      const studentIds = (mships || []).map((m) => m.student_id);
+      if (studentIds.length === 0) return res.json([]);
+      query = query.eq('mentor_endorsed', false).in('student_id', studentIds);
+    }
 
     const { data, error } = await query.order('created_at', { ascending: false });
     if (error) return res.status(400).json({ error: error.message });
@@ -40,6 +96,25 @@ router.get('/:id', requireAuth, async (req, res) => {
       .single();
 
     if (error || !data) return res.status(404).json({ error: 'Submission not found.' });
+
+    // Only participants may read a submission: the student, the owning business,
+    // the student's active mentor, or an admin
+    const { id: userId, role } = req.user;
+    let allowed = role === 'admin' ||
+      data.student_id === userId ||
+      data.project?.business_id === userId;
+    if (!allowed && role === 'mentor') {
+      const { data: mship } = await supabase
+        .from('mentorships')
+        .select('id')
+        .eq('mentor_id', userId)
+        .eq('student_id', data.student_id)
+        .eq('status', 'active')
+        .single();
+      allowed = !!mship;
+    }
+    if (!allowed) return res.status(403).json({ error: 'Not authorized to view this submission.' });
+
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -122,40 +197,6 @@ router.post('/:id/endorse', requireAuth, requireRole('mentor'), async (req, res)
       .select()
       .single();
 
-    if (error) return res.status(400).json({ error: error.message });
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// GET /submissions?needs_review=true — for business/mentor dashboards
-router.get('/needs-review', requireAuth, async (req, res) => {
-  try {
-    const { id, role } = req.user;
-    let query = supabase.from('submissions').select(`
-      *,
-      project:projects(id, title),
-      student:users!student_id(id, full_name)
-    `);
-
-    if (role === 'business') {
-      // Submissions on business's projects that have no rating yet
-      query = query
-        .is('business_rating', null)
-        .in('project_id',
-          supabase.from('projects').select('id').eq('business_id', id)
-        );
-    } else if (role === 'mentor') {
-      // Submissions from mentor's students not yet endorsed
-      query = query
-        .eq('mentor_endorsed', false)
-        .in('student_id',
-          supabase.from('mentorships').select('student_id').eq('mentor_id', id).eq('status', 'active')
-        );
-    }
-
-    const { data, error } = await query.order('created_at', { ascending: false });
     if (error) return res.status(400).json({ error: error.message });
     res.json(data);
   } catch (err) {

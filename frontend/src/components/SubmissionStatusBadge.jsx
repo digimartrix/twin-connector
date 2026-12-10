@@ -28,7 +28,7 @@ const STATUSES = {
     icon: <CheckCircle2 size={13} />,
     label: 'Submitted',
     bg: 'bg-canvas-grey',
-    text: 'text-slate',
+    text: 'text-slate-300',
     border: 'border-ink-navy/10',
   },
 };

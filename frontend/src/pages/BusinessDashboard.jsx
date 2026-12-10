@@ -16,6 +16,7 @@ import TrackTag from '../components/TrackTag';
 import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
 import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 
 
 
@@ -28,10 +29,12 @@ export default function BusinessDashboard() {
   const [projects, setProjects]       = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [endorsed, setEndorsed]       = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [acceptingId, setAcceptingId]   = useState(null);
+  const [appsError, setAppsError]       = useState('');
 
   const [showPostModal, setShowPostModal] = useState(false);
-  const [showRateModal, setShowRateModal] = useState(null);
-  const [rateVal, setRateVal]             = useState(5);
+  const [rateForms, setRateForms]         = useState({});
   const [form, setForm]                   = useState({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
   const [successMsg, setSuccessMsg]       = useState('');
 
@@ -45,6 +48,36 @@ export default function BusinessDashboard() {
         .eq('business_id', user.id)
         .order('created_at', { ascending: false });
 
+      // Applicants come from the backend: strict RLS hides applicant
+      // names from direct reads, and the API joins student details.
+      const projectIds = (projData || []).map(p => p.id);
+      const titleById = Object.fromEntries((projData || []).map(p => [p.id, p.title]));
+      let appsData = [];
+      if (projectIds.length > 0) {
+        try {
+          const perProject = await Promise.all(
+            projectIds.map(pid => api.get(`/applications?project_id=${pid}`).catch(() => []))
+          );
+          appsData = perProject.flat().filter(Boolean);
+          setAppsError('');
+        } catch (err) {
+          setAppsError('Could not load applicants — the API server may be down. Your posted projects are unaffected.');
+        }
+      }
+      const mappedApps = appsData.map(a => ({
+        id: a.id,
+        projectId: a.project_id,
+        projectTitle: a.project?.title || titleById[a.project_id] || 'Project',
+        studentName: a.student?.full_name || 'Student',
+        studentEmail: a.student?.email || '',
+        coverNote: a.cover_note || '',
+        status: a.status,
+        appliedAt: a.created_at ? a.created_at.slice(0, 10) : 'Recent',
+      }));
+      setApplications(mappedApps);
+      const countByProject = {};
+      mappedApps.forEach(a => { countByProject[a.projectId] = (countByProject[a.projectId] || 0) + 1; });
+
       if (projData) {
         setProjects(projData.map(p => ({
           id: p.id,
@@ -53,7 +86,7 @@ export default function BusinessDashboard() {
           skills_required: p.skills_required || [],
           deadline: p.deadline,
           status: p.status,
-          applicantsCount: 0,
+          applicantsCount: countByProject[p.id] || 0,
           track: { name: p.track?.name || 'Tech / Web Development' },
           postedDate: p.created_at ? p.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
         })));
@@ -96,6 +129,9 @@ export default function BusinessDashboard() {
         loadBusinessData();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'projects', filter: `business_id=eq.${user.id}` }, () => {
+        loadBusinessData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applications' }, () => {
         loadBusinessData();
       })
       .subscribe();
@@ -154,20 +190,55 @@ export default function BusinessDashboard() {
     flash('Project posted! Students and their mentors can now see it.');
   }
 
+  async function handleAccept(appId) {
+    setAcceptingId(appId);
+    try {
+      const updated = await api.post(`/applications/${appId}/accept`, {});
+      setApplications(prev => prev.map(a =>
+        a.id === appId ? { ...a, status: updated.status || 'accepted' } : a
+      ));
+      // Backend flips the project to in_progress on accept — mirror it locally
+      const app = applications.find(a => a.id === appId);
+      if (app) {
+        setProjects(prev => prev.map(p =>
+          p.id === app.projectId ? { ...p, status: 'in_progress' } : p
+        ));
+      }
+      flash('✅ Applicant accepted! They can now submit work on this project.');
+    } catch (err) {
+      flash(`Failed to accept applicant: ${err.message}`);
+    } finally {
+      setAcceptingId(null);
+    }
+  }
+
+  const rateForm = (subId) => rateForms[subId] || { rating: 5, feedback: '' };
+
   async function handleRateSubmission(subId) {
-    await supabase.from('submissions').update({ business_rating: rateVal }).eq('id', subId);
-    setSubmissions(prev => prev.map(s =>
-      s.id === subId ? { ...s, rated: true, rating: rateVal } : s
-    ));
-    setShowRateModal(null);
-    flash(`✅ You gave ${rateVal}⭐ stars! Deliverable rating auto-mapped to the student's mentor for final endorsement.`);
+    const { rating, feedback } = rateForm(subId);
+    try {
+      await api.post(`/submissions/${subId}/rate`, { rating, feedback: feedback.trim() || null });
+      setSubmissions(prev => prev.map(s =>
+        s.id === subId ? { ...s, rated: true, rating } : s
+      ));
+      setRateForms(prev => {
+        const next = { ...prev };
+        delete next[subId];
+        return next;
+      });
+      flash(`✅ You gave ${rating}⭐ stars! Deliverable rating auto-mapped to the student's mentor for final endorsement.`);
+    } catch (err) {
+      flash(`Rating failed: ${err.message}`);
+    }
   }
 
   const pendingReviews = submissions.filter(s => !s.rated);
+  const pendingApplicants = applications.filter(a => a.status === 'applied');
 
   const TABS = [
     { key: 'home',       label: '🏠 My Home',            icon: LayoutDashboard },
     { key: 'projects',   label: '📋 My Projects',         icon: Briefcase },
+    { key: 'applicants', label: `📥 Applicants${pendingApplicants.length > 0 ? ` (${pendingApplicants.length})` : ''}`, icon: Users },
     { key: 'review',     label: `⭐ Review Work${pendingReviews.length > 0 ? ` (${pendingReviews.length})` : ''}`, icon: Star },
     { key: 'talent',     label: '🎓 Verified Talent',     icon: Users },
     { key: 'profile',    label: '🏢 Company Profile',     icon: Building2 },
@@ -289,7 +360,7 @@ export default function BusinessDashboard() {
                           View their work <ExternalLink size={11} />
                         </a>
                       </div>
-                      <Button variant="gold" size="sm" onClick={() => { setShowRateModal(sub); setActiveTab('review'); }} icon={<Star size={14} />}>
+                      <Button variant="gold" size="sm" onClick={() => setActiveTab('review')} icon={<Star size={14} />}>
                         Rate Their Work
                       </Button>
                     </div>
@@ -324,9 +395,15 @@ export default function BusinessDashboard() {
                       <div>
                         <div className="flex items-center justify-between mb-3">
                           <TrackTag name={proj.track.name} />
-                          <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/20 px-2.5 py-1 rounded-full">
-                            🟢 Open for applications
-                          </span>
+                          {proj.status === 'open' ? (
+                            <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/20 px-2.5 py-1 rounded-full">
+                              🟢 Open for applications
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-[#3B82F6] bg-[#3B82F6]/10 border border-[#3B82F6]/20 px-2.5 py-1 rounded-full">
+                              🔵 {(proj.status || '').replace('_', ' ')}
+                            </span>
+                          )}
                         </div>
                         <h3 className="text-base font-bold text-white mb-2">{proj.title}</h3>
                         <p className="text-xs text-slate-400 leading-relaxed mb-4">{proj.description}</p>
@@ -343,6 +420,64 @@ export default function BusinessDashboard() {
                     </Card>
                   ))}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* ── TAB: APPLICANTS ───────────────────────────────────────────────── */}
+          {activeTab === 'applicants' && (
+            <div className="space-y-6 animate-fade-in">
+              <div>
+                <h2 className="text-[17px] font-bold text-white mb-1">Student Applicants</h2>
+                <p className="text-[11px] text-slate-400 mb-5">Students who applied to your projects. Accept one to let them start submitting work.</p>
+              </div>
+
+              {appsError && (
+                <div className="p-4 rounded-xl bg-[#FF5A5A]/10 border border-[#FF5A5A]/30 text-xs text-[#FF8A8A]">
+                  {appsError}
+                </div>
+              )}
+
+              {applications.length === 0 && !appsError ? (
+                <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
+                  <Users size={40} className="text-slate-600 mx-auto mb-3" />
+                  <p className="text-white font-bold">No applicants yet</p>
+                  <p className="text-slate-400 text-xs mt-1">Share your projects — student applications will appear here.</p>
+                </div>
+              ) : (
+                applications.map(app => (
+                  <div key={app.id} className="p-5 rounded-3xl bg-[#0C1220] border border-white/10 space-y-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-base font-bold text-white">{app.studentName}</h3>
+                        <p className="text-xs text-slate-400 mt-0.5">Applied for: {app.projectTitle}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{app.studentEmail} · {app.appliedAt}</p>
+                      </div>
+                      {app.status === 'accepted' ? (
+                        <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 px-2.5 py-1 rounded-full border border-[#00C49F]/30 whitespace-nowrap">✓ Accepted</span>
+                      ) : app.status === 'rejected' ? (
+                        <span className="text-[10px] font-bold text-slate-400 bg-white/5 px-2.5 py-1 rounded-full border border-white/10 whitespace-nowrap">Rejected</span>
+                      ) : (
+                        <span className="text-[10px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-2.5 py-1 rounded-full border border-[#FF9F1C]/30 whitespace-nowrap">● Awaiting decision</span>
+                      )}
+                    </div>
+                    {app.coverNote && (
+                      <p className="text-xs text-slate-300 leading-relaxed p-3 rounded-2xl bg-[#060911] border border-white/8">
+                        “{app.coverNote}”
+                      </p>
+                    )}
+                    {app.status === 'applied' && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleAccept(app.id)}
+                        disabled={acceptingId === app.id}
+                        icon={<CheckCircle2 size={14} />}
+                      >
+                        {acceptingId === app.id ? 'Accepting…' : 'Accept Applicant'}
+                      </Button>
+                    )}
+                  </div>
+                ))
               )}
             </div>
           )}
@@ -388,14 +523,24 @@ export default function BusinessDashboard() {
                         {[1, 2, 3, 4, 5].map(n => (
                           <button
                             key={n}
-                            onClick={() => setRateVal(n)}
-                            className={`text-2xl transition-all cursor-pointer ${n <= rateVal ? 'text-[#FF9F1C]' : 'text-slate-600'}`}
+                            onClick={() => setRateForms(prev => ({ ...prev, [sub.id]: { ...rateForm(sub.id), rating: n } }))}
+                            className={`text-2xl transition-all cursor-pointer ${n <= rateForm(sub.id).rating ? 'text-[#FF9F1C]' : 'text-slate-600'}`}
                           >★</button>
                         ))}
-                        <span className="text-sm text-white ml-2 font-bold self-center">{rateVal}/5</span>
+                        <span className="text-sm text-white ml-2 font-bold self-center">{rateForm(sub.id).rating}/5</span>
+                      </div>
+                      <div className="mb-4">
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">Feedback for the student (optional)</label>
+                        <textarea
+                          rows={2}
+                          value={rateForm(sub.id).feedback}
+                          onChange={e => setRateForms(prev => ({ ...prev, [sub.id]: { ...rateForm(sub.id), feedback: e.target.value } }))}
+                          className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-xs focus:outline-none focus:border-[#FF9F1C] resize-none"
+                          placeholder="What did they do well? What could improve?"
+                        />
                       </div>
                       <Button variant="gold" className="w-full" onClick={() => handleRateSubmission(sub.id)} icon={<Star size={15} />}>
-                        Submit {rateVal}★ Rating
+                        Submit {rateForm(sub.id).rating}★ Rating
                       </Button>
                     </div>
                   </div>

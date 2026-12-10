@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Star, ExternalLink, Sparkles, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
 import VerifiedBadge from '../components/VerifiedBadge';
 import TrackTag from '../components/TrackTag';
 import Avatar from '../components/Avatar';
@@ -13,7 +12,6 @@ import RatingInput from '../components/RatingInput';
 
 export default function Portfolio() {
   const { id } = useParams();
-  const { profile } = useAuth();
   const [data,    setData]    = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -52,15 +50,16 @@ export default function Portfolio() {
 
       const finalSubmissions = (submissions && submissions.length > 0) ? submissions : [];
 
+      // Never mix the viewer's own profile into someone else's portfolio URL
       setData({
         student: {
-          id: id || profile?.id,
-          full_name: userRow?.full_name || profile?.full_name || 'Unknown Student',
-          college_name: studentProfile?.college_name || profile?.college_name || 'Unknown College',
-          year_of_study: studentProfile?.year_of_study || profile?.year_of_study || '',
-          skills: studentProfile?.skills || profile?.skills || [],
-          bio: studentProfile?.bio || profile?.bio || '',
-          track: studentProfile?.track || profile?.track || { name: 'Unassigned Track' },
+          id: id,
+          full_name: userRow?.full_name || 'Unknown Student',
+          college_name: studentProfile?.college_name || 'Unknown College',
+          year_of_study: studentProfile?.year_of_study || '',
+          skills: studentProfile?.skills || [],
+          bio: studentProfile?.bio || '',
+          track: studentProfile?.track || { name: 'Unassigned Track' },
         },
         submissions: finalSubmissions,
       });
@@ -81,7 +80,17 @@ export default function Portfolio() {
     );
   }
 
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-[#060911] flex flex-col items-center justify-center text-white p-8 text-center">
+        <h1 className="text-2xl font-bold mb-2">Portfolio Not Found</h1>
+        <p className="text-sm text-slate-400">This record doesn't exist or couldn't be loaded.</p>
+      </div>
+    );
+  }
+
   const { student, submissions } = data;
+  const hasCredentials = submissions.length > 0;
 
   return (
     <div className="min-h-screen bg-[#060911] bg-grid text-white font-ui selection:bg-[#00C49F] selection:text-[#060911]">
@@ -92,14 +101,16 @@ export default function Portfolio() {
             <img src="/logo.png" alt="Twin Connect Logo" className="w-7 h-7 object-contain" />
             <span className="font-display font-bold text-white text-[15px]">TWIN<span className="text-[#00C49F]">CONNECT</span></span>
           </div>
-          <span className="text-[11px] font-mono text-[#FF9F1C] bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/30 font-bold">
-            OFFICIAL DUAL-VERIFIED RECORD
-          </span>
+          {hasCredentials && (
+            <span className="text-[11px] font-mono text-[#FF9F1C] bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/30 font-bold">
+              OFFICIAL DUAL-VERIFIED RECORD
+            </span>
+          )}
         </div>
       </header>
 
       {/* Hero Header */}
-      <section className="pt-28 pb-12 px-6 border-b border-white/10 relative bg-hero-twin-glow">
+      <section className="pt-28 pb-12 px-6 border-b border-white/10 relative bg-radial-spotlight">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-start gap-6">
           <Avatar name={student.full_name} size="xl" />
           <div className="flex-1">
@@ -107,7 +118,7 @@ export default function Portfolio() {
               <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">
                 {student.full_name}
               </h1>
-              <VerifiedBadge label="Dual-Verified Record" />
+              {hasCredentials && <VerifiedBadge label="Dual-Verified Record" />}
             </div>
 
             {student.track && (
@@ -151,6 +162,17 @@ export default function Portfolio() {
             <ShieldCheck className="text-[#FF9F1C]" size={24} />
             Dual-Verified Commercial Credentials ({submissions.length})
           </h2>
+
+          {!hasCredentials && (
+            <div className="p-10 text-center bg-[#0C1220] rounded-3xl border border-white/10">
+              <ShieldCheck size={40} className="text-slate-600 mx-auto mb-3" />
+              <p className="text-white font-bold">No verified credentials yet</p>
+              <p className="text-slate-400 text-xs mt-1 max-w-md mx-auto leading-relaxed">
+                This student hasn't completed the dual-verification journey: get matched with a mentor,
+                deliver a real company project, earn the business rating and the mentor endorsement.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-6">
             {submissions.map(sub => {

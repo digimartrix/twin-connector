@@ -52,6 +52,10 @@ router.get('/', requireAuth, async (req, res) => {
 
     if (role === 'student') query = query.eq('student_id', id);
     else if (role === 'mentor') query = query.eq('mentor_id', id);
+    else if (role === 'business') {
+      // Businesses have no relationship to mentorships — fail closed
+      return res.status(403).json({ error: 'Business accounts cannot list mentorships.' });
+    }
     // admin gets all
 
     const { data, error } = await query.order('created_at', { ascending: false });
@@ -106,7 +110,8 @@ router.post('/:id/assign', requireAuth, requireRole('admin'), async (req, res) =
       .eq('mentor_id', mentor_id)
       .eq('status', 'active');
 
-    if (count >= mentorProfile.max_students) {
+    const capacity = mentorProfile.max_students ?? 5;
+    if (count >= capacity) {
       return res.status(400).json({ error: 'Mentor has reached their student capacity.' });
     }
 

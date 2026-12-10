@@ -23,8 +23,6 @@ const TARGET_SKILLS = [
 ];
 
 export default function OnboardingSurveyModal({ isOpen, onComplete, initialName = '' }) {
-  if (!isOpen) return null;
-
   const [step, setStep] = useState(1);
   const [selectedTrack, setSelectedTrack] = useState('Tech / Web Development');
   const [currentSkills, setCurrentSkills] = useState(['React', 'JavaScript']);
@@ -64,8 +62,15 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
     onComplete(surveyData);
   };
 
+  if (!isOpen) return null;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in font-ui">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in font-ui"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="survey-title"
+    >
       <div className="relative w-full max-w-2xl bg-[#060911] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
         
         {/* Modal Header */}
@@ -75,8 +80,8 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
               <Target size={16} />
             </div>
             <div>
-              <p className="text-xs font-semibold text-blue-400">Step {step} of 4</p>
-              <h2 className="text-base font-bold text-white tracking-tight">Talent Onboarding Survey</h2>
+              <p className="text-xs font-semibold text-blue-400" aria-current="step" aria-label={`Step ${step} of 4`}>Step {step} of 4</p>
+              <h2 id="survey-title" className="text-base font-bold text-white tracking-tight">Talent Onboarding Survey</h2>
             </div>
           </div>
           <span className="text-xs font-medium text-slate-300 bg-white/5 px-3 py-1 rounded-full border border-white/10">
@@ -88,7 +93,14 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
         </div>
 
         {/* Solid Corporate Progress Bar */}
-        <div className="w-full bg-white/5 h-1">
+        <div
+          className="w-full bg-white/5 h-1"
+          role="progressbar"
+          aria-label="Survey progress"
+          aria-valuemin={1}
+          aria-valuemax={4}
+          aria-valuenow={step}
+        >
           <div
             className="bg-[#3B82F6] h-1 transition-all duration-300"
             style={{ width: `${(step / 4) * 100}%` }}
@@ -106,15 +118,25 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
                 <p className="text-xs text-slate-400">Select your specialization track for real company projects & mentor matching.</p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Specialization track">
                 {TRACK_OPTIONS.map(tr => {
                   const Icon = tr.icon;
                   const isSelected = selectedTrack === tr.name;
                   return (
                     <div
                       key={tr.id}
+                      role="radio"
+                      aria-checked={isSelected}
+                      tabIndex={0}
                       onClick={() => setSelectedTrack(tr.name)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedTrack(tr.name);
+                        }
+                      }}
                       className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between
+                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]
                         ${isSelected
                           ? 'bg-[#0F172A] border-[#3B82F6] shadow-md'
                           : 'bg-[#0F172A]/60 border-white/10 hover:border-white/20'}`}
@@ -151,6 +173,7 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
                     <button
                       key={sk}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleSkill(sk, currentSkills, setCurrentSkills)}
                       className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center gap-1.5
                         ${active
@@ -189,7 +212,7 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
                   {currentSkills.map(sk => (
                     <span key={sk} className="text-[11px] text-white bg-[#3B82F6]/15 border border-[#3B82F6]/30 px-2.5 py-1 rounded-md flex items-center gap-1">
                       {sk}
-                      <button type="button" onClick={() => toggleSkill(sk, currentSkills, setCurrentSkills)} className="text-slate-400 hover:text-white ml-0.5">×</button>
+                      <button type="button" aria-label={`Remove skill ${sk}`} onClick={() => toggleSkill(sk, currentSkills, setCurrentSkills)} className="text-slate-400 hover:text-white ml-0.5">×</button>
                     </span>
                   ))}
                 </div>
@@ -212,6 +235,7 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
                     <button
                       key={sk}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleSkill(sk, skillsToImprove, setSkillsToImprove)}
                       className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center gap-1.5
                         ${active
@@ -256,8 +280,9 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">College / University Name</label>
+                  <label htmlFor="survey-college" className="block text-xs font-semibold text-slate-300 mb-1">College / University Name</label>
                   <input
+                    id="survey-college"
                     type="text"
                     placeholder="e.g. PSG College of Technology, Anna University..."
                     value={collegeName}
@@ -267,8 +292,9 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Year of Study / Status</label>
+                  <label htmlFor="survey-year" className="block text-xs font-semibold text-slate-300 mb-1">Year of Study / Status</label>
                   <select
+                    id="survey-year"
                     value={yearOfStudy}
                     onChange={e => setYearOfStudy(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-lg bg-[#0F172A] border border-white/10 text-white text-xs focus:outline-none focus:border-[#3B82F6]"
@@ -283,8 +309,9 @@ export default function OnboardingSurveyModal({ isOpen, onComplete, initialName 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Short Professional Bio</label>
+                  <label htmlFor="survey-bio" className="block text-xs font-semibold text-slate-300 mb-1">Short Professional Bio</label>
                   <textarea
+                    id="survey-bio"
                     rows={3}
                     placeholder="Describe your career goals and what projects you want to build..."
                     value={bio}

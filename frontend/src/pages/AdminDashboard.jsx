@@ -14,10 +14,12 @@ import OfflineBanner from '../components/OfflineBanner';
 import SidebarNav from '../components/SidebarNav';
 import BottomTabBar from '../components/BottomTabBar';
 import {
+  batchAutoMatch,
   getConfidenceColor,
   getConfidenceLabel,
 } from '../lib/mentorMatchingEngine';
 import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 
 
 
@@ -249,53 +251,136 @@ export default function AdminDashboard() {
   // Fetch real data on load & subscribe to real-time updates
   useEffect(() => {
     async function fetchData() {
-      // 1. Mentors
+      // 1. Mentors — verified only, since only verified mentors can be assigned
       const { data: mentorsData } = await supabase.from('users').select(`
         id, full_name, role, status,
         mentor_profiles(*)
       `).eq('role', 'mentor').eq('status', 'active');
-      
+
+      const { data: activeMships } = await supabase.from('mentorships').select('student_id, mentor_id').eq('status', 'active');
+      const loadByMentor = {};
+      (activeMships || []).forEach(m => {
+        if (m.mentor_id) loadByMentor[m.mentor_id] = (loadByMentor[m.mentor_id] || 0) + 1;
+      });
+
       if (mentorsData) {
-        setMentorPool(mentorsData.map(m => {
-          const prof = m.mentor_profiles?.[0] || {};
-          return {
-            id: m.id,
-            full_name: m.full_name,
-            company: prof.company || 'Unknown',
-            designation: prof.designation || 'Mentor',
-            tracks: ['Tech / Web Development'],
-            skills: ['React', 'Node.js', 'System Design'],
-            currentStudentCount: 0,
-            verified: prof.verified || false
-          };
-        }));
+        setMentorPool(mentorsData
+          .filter(m => m.mentor_profiles?.[0]?.verified)
+          .map(m => {
+            const prof = m.mentor_profiles?.[0] || {};
+            return {
+              id: m.id,
+              full_name: m.full_name,
+              company: prof.company || 'Unknown',
+              designation: prof.designation || 'Mentor',
+              tracks: ['Tech / Web Development'],
+              skills: ['React', 'Node.js', 'System Design'],
+              currentStudentCount: loadByMentor[m.id] || 0,
+              maxStudents: prof.max_students ?? 5,
+              verified: true
+            };
+          }));
       }
 
-      // 2. Unmatched Students
-      const { data: studentsData } = await supabase.from('users').select(`
-        id, full_name, email,
-        student_profiles(college_name, year_of_study, skills)
-      `).eq('role', 'student').eq('status', 'active');
-      
-      if (studentsData) {
-        const { data: activeMentorships } = await supabase.from('mentorships').select('student_id').eq('status', 'active');
-        const activeIds = activeMentorships?.map(m => m.student_id) || [];
-        
-        const unmatched = studentsData.filter(s => !activeIds.includes(s.id)).map(s => {
-          const prof = s.student_profiles?.[0] || {};
-          return {
-            id: s.id,
-            full_name: s.full_name,
-            email: s.email,
-            college: prof.college_name || 'Unknown',
-            track: 'Tech / Web Development',
-            skills: prof.skills || [],
-            year: prof.year_of_study ? prof.year_of_study + ' Year' : '',
-            appliedDate: 'Recent'
-          };
-        });
-        setUnmatchedStudents(unmatched);
+      // 2. Pending mentorship requests — the real matching queue (via backend,
+      // which joins student + track regardless of RLS)
+      let pending = [];
+      try {
+        pending = await api.get('/mentorships/pending');
+      } catch (err) {
+        flash(`Could not load pending requests: ${err.message}`);
       }
+      // Best-effort enrichment for display + skill matching
+      const pendingStudentIds = [...new Set((pending || []).map(p => p.student_id))];
+      let profById = {};
+      if (pendingStudentIds.length > 0) {
+        const { data: profs } = await supabase.from('student_profiles')
+          .select('user_id, college_name, year_of_study, skills')
+          .in('user_id', pendingStudentIds);
+        (profs || []).forEach(p => { profById[p.user_id] = p; });
+      }
+      setUnmatchedStudents((pending || []).map(p => {
+        const prof = profById[p.student_id] || {};
+        return {
+          mentorshipId: p.id,
+          id: p.student_id,
+          full_name: p.student?.full_name || 'Student',
+          email: p.student?.email || '',
+          college: prof.college_name || '',
+          track: p.track?.name || 'General',
+          track_id: p.track_id || null,
+          skills: prof.skills || [],
+          year: prof.year_of_study ? prof.year_of_study + ' Year' : '',
+          appliedDate: p.created_at ? p.created_at.slice(0, 10) : 'Recent'
+        };
+      }));
+
+      // 2b. Approved (active) matches — persisted, survives reload
+      try {
+        const all = await api.get('/mentorships');
+        const companyById = {};
+        const designationById = {};
+        (mentorsData || []).forEach(m => {
+          const prof = m.mentor_profiles?.[0] || {};
+          companyById[m.id] = prof.company || '';
+          designationById[m.id] = prof.designation || 'Mentor';
+        });
+        setApprovedMatches((all || [])
+          .filter(m => m.status === 'active' && m.mentor_id)
+          .map(m => ({
+            id: m.id,
+            studentName: m.student?.full_name || 'Student',
+            studentCollege: (profById[m.student_id] || {}).college_name || '',
+            studentTrack: m.track?.name || '',
+            mentorName: m.mentor?.full_name || 'Mentor',
+            mentorCompany: companyById[m.mentor_id] || '',
+            mentorDesignation: designationById[m.mentor_id] || 'Mentor',
+            confidenceScore: null,
+            approvedAt: m.started_at || m.created_at,
+          })));
+      } catch (err) {
+        // Approved list stays local-only if the API is unreachable
+      }
+
+      // 2c. Verification queues — unverified profiles awaiting admin review
+      const { data: mentorUsers } = await supabase.from('users').select(`
+        id, full_name, email, status, created_at,
+        mentor_profiles(*)
+      `).eq('role', 'mentor').eq('status', 'active');
+      setPendingMentors((mentorUsers || [])
+        .filter(u => !u.mentor_profiles?.[0]?.verified)
+        .map(u => {
+          const prof = u.mentor_profiles?.[0] || {};
+          return {
+            id: u.id,
+            full_name: u.full_name || 'Mentor',
+            email: u.email || '',
+            designation: prof.designation || 'Mentor',
+            company: prof.company || '',
+            appliedDate: u.created_at ? u.created_at.slice(0, 10) : 'Recent',
+            linkedin: null,
+            skills: null,
+          };
+        }));
+
+      const { data: bizUsers } = await supabase.from('users').select(`
+        id, full_name, email, status, created_at,
+        business_profiles(*)
+      `).eq('role', 'business').eq('status', 'active');
+      setPendingBiz((bizUsers || [])
+        .filter(u => !u.business_profiles?.[0]?.verified)
+        .map(u => {
+          const prof = u.business_profiles?.[0] || {};
+          return {
+            id: u.id,
+            company_name: prof.company_name || u.full_name || 'Company',
+            industry: prof.industry || '',
+            location: null,
+            contact: u.email || '',
+            website: prof.website || null,
+            appliedDate: u.created_at ? u.created_at.slice(0, 10) : 'Recent',
+          };
+        }));
 
       // 3. Live Platform Counts
       const [
@@ -364,20 +449,20 @@ export default function AdminDashboard() {
     }
   }, [activeTab]); // eslint-disable-line
 
-  // ── Approve a match ─────────────────────────────────────────────────────────
-  function handleApprove(result) {
+  // ── Approve a match — assigns the mentor to the pending request via backend ──
+  // (backend enforces verified mentor + capacity before activating)
+  async function handleApprove(result) {
     const { student, bestMatch } = result;
     const { mentor } = bestMatch;
-    
-    // Create new mentorship via Supabase
-    supabase.from('mentorships').insert([{
-      student_id: student.id,
-      mentor_id: mentor.id,
-      track_id: student.track_id || null,
-      status: 'active'
-    }]).then(() => {
+
+    if (!student.mentorshipId) {
+      flash('Cannot approve: this student has no pending mentorship request.');
+      return;
+    }
+    try {
+      await api.post(`/mentorships/${student.mentorshipId}/assign`, { mentor_id: mentor.id });
       const newApproval = {
-        id: `match-${Date.now()}`,
+        id: student.mentorshipId,
         studentName: student.full_name,
         studentCollege: student.college,
         studentTrack: student.track,
@@ -391,7 +476,9 @@ export default function AdminDashboard() {
       setUnmatchedStudents(prev => prev.filter(s => s.id !== student.id));
       setMatchResults(prev => prev.filter(r => r.student.id !== student.id));
       flash(`✅ Match approved! ${student.full_name} is now connected to ${mentor.full_name} at ${mentor.company}.`);
-    });
+    } catch (err) {
+      flash(`Approval failed: ${err.message}`);
+    }
   }
 
   // ── Skip a match ────────────────────────────────────────────────────────────
@@ -400,19 +487,39 @@ export default function AdminDashboard() {
     flash('Match skipped. The student remains in the queue for next run.');
   }
 
-  function approveMentor(id) {
+  async function approveMentor(id) {
+    const { error } = await supabase.from('mentor_profiles').update({ verified: true }).eq('user_id', id);
+    if (error) {
+      flash(`Verify failed: ${error.message}`);
+      return;
+    }
     setPendingMentors(prev => prev.filter(m => m.id !== id));
     flash('✅ Mentor verified and approved. They can now be assigned to students.');
   }
-  function rejectMentor(id) {
+  async function rejectMentor(id) {
+    const { error } = await supabase.from('users').update({ status: 'suspended' }).eq('id', id);
+    if (error) {
+      flash(`Reject failed: ${error.message}`);
+      return;
+    }
     setPendingMentors(prev => prev.filter(m => m.id !== id));
     flash('❌ Mentor application rejected.');
   }
-  function approveBiz(id) {
+  async function approveBiz(id) {
+    const { error } = await supabase.from('business_profiles').update({ verified: true }).eq('user_id', id);
+    if (error) {
+      flash(`Verify failed: ${error.message}`);
+      return;
+    }
     setPendingBiz(prev => prev.filter(b => b.id !== id));
     flash('✅ Company approved. They can now post projects.');
   }
-  function rejectBiz(id) {
+  async function rejectBiz(id) {
+    const { error } = await supabase.from('users').update({ status: 'suspended' }).eq('id', id);
+    if (error) {
+      flash(`Reject failed: ${error.message}`);
+      return;
+    }
     setPendingBiz(prev => prev.filter(b => b.id !== id));
     flash('❌ Company application rejected.');
   }
@@ -641,12 +748,14 @@ export default function AdminDashboard() {
                       <Avatar name={m.full_name} size="lg" />
                       <div className="flex-1">
                         <h3 className="text-base font-bold text-white">{m.full_name}</h3>
-                        <p className="text-xs text-slate-400">{m.designation} at {m.company}</p>
+                        <p className="text-xs text-slate-400">{m.designation}{m.company ? ` at ${m.company}` : ''}</p>
                         <p className="text-xs text-slate-500 mt-0.5">{m.email} · Applied {m.appliedDate}</p>
-                        <a href={`https://${m.linkedin}`} target="_blank" rel="noopener noreferrer"
-                          className="text-xs text-[#0052FF] hover:underline mt-1 inline-block">
-                          View LinkedIn →
-                        </a>
+                        {m.linkedin && (
+                          <a href={`https://${m.linkedin}`} target="_blank" rel="noopener noreferrer"
+                            className="text-xs text-[#0052FF] hover:underline mt-1 inline-block">
+                            View LinkedIn →
+                          </a>
+                        )}
                         {m.skills && (
                           <div className="flex flex-wrap gap-1 mt-2">
                             {m.skills.slice(0, 5).map(s => (
@@ -658,7 +767,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex gap-3 pt-2 border-t border-white/10">
                       <Button variant="ghost" size="sm" className="flex-1" onClick={() => rejectMentor(m.id)} icon={<XCircle size={14} />}>Reject</Button>
-                      <Button variant="teal" size="sm" className="flex-1" onClick={() => approveMentor(m.id)} icon={<ShieldCheck size={14} />}>Verify & Approve</Button>
+                      <Button variant="success" size="sm" className="flex-1" onClick={() => approveMentor(m.id)} icon={<ShieldCheck size={14} />}>Verify & Approve</Button>
                     </div>
                   </Card>
                 ))
@@ -687,12 +796,14 @@ export default function AdminDashboard() {
                       </div>
                       <div className="flex-1">
                         <h3 className="text-base font-bold text-white">{b.company_name}</h3>
-                        <p className="text-xs text-slate-400">{b.industry} · {b.location}</p>
+                        <p className="text-xs text-slate-400">{b.industry}{b.location ? ` · ${b.location}` : ''}</p>
                         <p className="text-xs text-slate-500 mt-0.5">{b.contact} · Applied {b.appliedDate}</p>
-                        <a href={`https://${b.website}`} target="_blank" rel="noopener noreferrer"
-                          className="text-xs text-[#0052FF] hover:underline mt-1 inline-block">
-                          Visit Website →
-                        </a>
+                        {b.website && (
+                          <a href={`https://${b.website}`} target="_blank" rel="noopener noreferrer"
+                            className="text-xs text-[#0052FF] hover:underline mt-1 inline-block">
+                            Visit Website →
+                          </a>
+                        )}
                       </div>
                     </div>
                     <div className="flex gap-3 pt-2 border-t border-white/10">
@@ -733,9 +844,11 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold font-mono" style={{ color: getConfidenceColor(m.confidenceScore) }}>
-                        {m.confidenceScore}/100
-                      </span>
+                      {m.confidenceScore != null && (
+                        <span className="text-[11px] font-bold font-mono" style={{ color: getConfidenceColor(m.confidenceScore) }}>
+                          {m.confidenceScore}/100
+                        </span>
+                      )}
                       <span className="text-[10px] font-bold text-[#00C49F] bg-[#00C49F]/10 px-2.5 py-1 rounded-full border border-[#00C49F]/30">✓ Matched</span>
                     </div>
                   </div>

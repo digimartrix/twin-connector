@@ -1,5 +1,5 @@
 // Browse Projects — Dark filterable commercial project catalog with fallback briefs
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, SlidersHorizontal, Briefcase } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';

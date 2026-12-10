@@ -26,6 +26,8 @@ router.put('/:id/complete', requireAuth, requireRole('student', 'mentor'), async
       .eq('id', goal.mentorship_id)
       .single();
 
+    if (!mship) return res.status(404).json({ error: 'Mentorship not found.' });
+
     const allowed = (role === 'student' && mship.student_id === userId) ||
                     (role === 'mentor'  && mship.mentor_id  === userId);
 
@@ -50,6 +52,20 @@ router.get('/', requireAuth, async (req, res) => {
   try {
     const { mentorship_id } = req.query;
     if (!mentorship_id) return res.status(400).json({ error: 'mentorship_id is required.' });
+
+    // Only the mentorship's student, mentor, or an admin may list its goals
+    const { id: userId, role } = req.user;
+    if (role !== 'admin') {
+      const { data: mship } = await supabase
+        .from('mentorships')
+        .select('student_id, mentor_id')
+        .eq('id', mentorship_id)
+        .single();
+      if (!mship) return res.status(404).json({ error: 'Mentorship not found.' });
+      if (mship.student_id !== userId && mship.mentor_id !== userId) {
+        return res.status(403).json({ error: 'Not authorized to view these goals.' });
+      }
+    }
 
     const { data, error } = await supabase
       .from('mentor_goals')

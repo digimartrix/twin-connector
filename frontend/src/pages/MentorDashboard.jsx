@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Users, CheckCircle2, MessageCircle, Star, Clock,
   Bell, UserCircle, LayoutDashboard, Award, TrendingUp,
-  FileText, ChevronRight, Zap, AlertCircle, BookOpen
+  FileText, ChevronRight, Zap, AlertCircle, BookOpen, Plus
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
@@ -15,6 +15,7 @@ import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
 import TrackTag from '../components/TrackTag';
 import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 
 const ACTIVITY_FEED = [];
 
@@ -29,6 +30,8 @@ export default function MentorDashboard() {
   const { user } = useAuth();
   const [activeTab, setActiveTab]   = useState('home');
   const [students, setStudents]     = useState([]);
+  const [goalDrafts, setGoalDrafts] = useState({});
+  const [endorseDrafts, setEndorseDrafts] = useState({});
   const [successMsg, setSuccessMsg] = useState('');
   const [tipIdx]                    = useState(Math.floor(Math.random() * MENTOR_TIPS.length));
 
@@ -53,6 +56,7 @@ export default function MentorDashboard() {
 
                 return {
                    id: m.student_id,
+                   mentorshipId: m.id,
                    full_name: m.student?.full_name || 'Unknown Student',
                    college: m.student_profile?.college_name || '',
                    track: 'Track Specialization',
@@ -63,8 +67,8 @@ export default function MentorDashboard() {
                    activeProject: latestSubmission?.project?.title || 'No active submission',
                    projectClient: latestSubmission?.project?.business_profile?.company_name || 'N/A',
                    submittedWork: !!latestSubmission,
-                   workLink: latestSubmission ? latestSubmission.repo_link : null,
-                   clientRating: latestSubmission ? latestSubmission.client_rating : null,
+                   workLink: latestSubmission ? latestSubmission.work_link : null,
+                   clientRating: latestSubmission ? latestSubmission.business_rating : null,
                    endorsed: latestSubmission ? latestSubmission.mentor_endorsed : false,
                    submission_id: latestSubmission ? latestSubmission.id : null,
                 };
@@ -81,6 +85,9 @@ export default function MentorDashboard() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, () => {
           fetchMentorStudents();
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_goals' }, () => {
+          fetchMentorStudents();
+        })
         .subscribe();
 
       return () => {
@@ -94,10 +101,11 @@ export default function MentorDashboard() {
     supabase
       .from('mentorships')
       .select(`
+        id,
         student_id,
         student:users!mentorships_student_id_fkey(full_name, phone),
         student_profile:student_profiles!mentorships_student_id_fkey(college_name, year_of_study),
-        submissions!submissions_student_id_fkey(id, repo_link, client_rating, mentor_endorsed, project:projects(title, business_profile:business_profiles(company_name))),
+        submissions!submissions_student_id_fkey(id, work_link, business_rating, mentor_endorsed, project:projects(title, business_profile:business_profiles(company_name))),
         mentor_goals!mentor_goals_mentorship_id_fkey(*)
       `)
       .eq('mentor_id', user.id)
@@ -110,6 +118,7 @@ export default function MentorDashboard() {
 
               return {
                  id: m.student_id,
+                 mentorshipId: m.id,
                  full_name: m.student?.full_name || 'Unknown Student',
                  college: m.student_profile?.college_name || '',
                  track: 'Track Specialization',
@@ -120,8 +129,8 @@ export default function MentorDashboard() {
                  activeProject: latestSubmission?.project?.title || 'No active submission',
                  projectClient: latestSubmission?.project?.business_profile?.company_name || 'N/A',
                  submittedWork: !!latestSubmission,
-                 workLink: latestSubmission ? latestSubmission.repo_link : null,
-                 clientRating: latestSubmission ? latestSubmission.client_rating : null,
+                 workLink: latestSubmission ? latestSubmission.work_link : null,
+                 clientRating: latestSubmission ? latestSubmission.business_rating : null,
                  endorsed: latestSubmission ? latestSubmission.mentor_endorsed : false,
                  submission_id: latestSubmission ? latestSubmission.id : null,
               };
@@ -133,10 +142,32 @@ export default function MentorDashboard() {
 
   async function endorseStudent(student_id) {
     const student = students.find(s => s.id === student_id);
-    if(student && student.submission_id) {
-        await supabase.from('submissions').update({ mentor_endorsed: true }).eq('id', student.submission_id);
-        setStudents(prev => prev.map(s => s.id === student_id ? { ...s, endorsed: true } : s));
-        flash('✅ You endorsed this student\'s work! Dual-verified badge automatically generated on their public portfolio.');
+    if (!student?.submission_id) return;
+    const feedback = (endorseDrafts[student_id] || '').trim();
+    try {
+      await api.post(`/submissions/${student.submission_id}/endorse`, { feedback: feedback || null });
+      setStudents(prev => prev.map(s => s.id === student_id ? { ...s, endorsed: true } : s));
+      setEndorseDrafts(prev => ({ ...prev, [student_id]: '' }));
+      flash('✅ You endorsed this student\'s work! Dual-verified badge automatically generated on their public portfolio.');
+    } catch (err) {
+      flash(`Endorsement failed: ${err.message}`);
+    }
+  }
+
+  async function handleAddGoal(student) {
+    const draft = goalDrafts[student.id] || {};
+    const goal_text = (draft.text || '').trim();
+    if (!goal_text || !student.mentorshipId) return;
+    try {
+      await api.post(`/mentorships/${student.mentorshipId}/goals`, {
+        goal_text,
+        due_date: draft.due || null,
+      });
+      setGoalDrafts(prev => ({ ...prev, [student.id]: { text: '', due: '' } }));
+      fetchMentorStudents();
+      flash(`✅ Task assigned to ${student.full_name}! It now shows on their dashboard.`);
+    } catch (err) {
+      flash(`Failed to assign task: ${err.message}`);
     }
   }
 
@@ -259,7 +290,7 @@ export default function MentorDashboard() {
                       <div>
                         <p className="text-xs font-bold text-[#10B981]">Student: {s.full_name}</p>
                         <p className="text-sm font-bold text-white mt-0.5">{s.activeProject}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">Company: {s.projectClient} · Rated {s.clientRating} / 5 by the business</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Company: {s.projectClient} · {s.clientRating != null ? `Rated ${s.clientRating} / 5 by the business` : 'Awaiting company rating'}</p>
                         {s.workLink && (
                           <a href={s.workLink} target="_blank" rel="noopener noreferrer" className="text-xs text-[#3B82F6] hover:underline mt-1 inline-flex items-center gap-1">
                             View submitted work →
@@ -280,7 +311,7 @@ export default function MentorDashboard() {
                 <p className="text-[11px] text-slate-400 mb-4">A snapshot of each student's progress this month.</p>
                 <div className="space-y-3">
                   {students.map(s => {
-                    const pct = Math.round((s.goalsDone / s.goalsTotal) * 100);
+                    const pct = s.goalsTotal ? Math.round((s.goalsDone / s.goalsTotal) * 100) : 0;
                     return (
                       <div key={s.id} className="p-4 rounded-[20px] bg-[#0C1220]/70 backdrop-blur-xl border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[#00C49F]/30 transition-colors">
                         <div className="flex items-center gap-3">
@@ -320,7 +351,7 @@ export default function MentorDashboard() {
                 <p className="text-[11px] text-slate-400 mb-5">These are the students you are currently mentoring. You can message them, see their tasks, and review their work.</p>
               </div>
               {students.map(s => {
-                const pct = Math.round((s.goalsDone / s.goalsTotal) * 100);
+                const pct = s.goalsTotal ? Math.round((s.goalsDone / s.goalsTotal) * 100) : 0;
                 return (
                   <Card key={s.id} className="p-6">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-white/10 mb-5">
@@ -352,6 +383,30 @@ export default function MentorDashboard() {
                       </div>
                     </div>
 
+                    {/* Assign a new task */}
+                    <div className="mb-4 p-4 rounded-2xl bg-[#060911] border border-white/8">
+                      <p className="text-xs font-bold text-white mb-2">Assign a new task</p>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          placeholder="e.g. Complete the homepage wireframe"
+                          value={(goalDrafts[s.id] || {}).text || ''}
+                          onChange={e => setGoalDrafts(prev => ({ ...prev, [s.id]: { ...prev[s.id], text: e.target.value } }))}
+                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddGoal(s); } }}
+                          className="flex-1 px-4 py-2.5 rounded-xl bg-[#0C1220] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-[#00C49F]"
+                        />
+                        <input
+                          type="date"
+                          value={(goalDrafts[s.id] || {}).due || ''}
+                          onChange={e => setGoalDrafts(prev => ({ ...prev, [s.id]: { ...prev[s.id], due: e.target.value } }))}
+                          className="px-4 py-2.5 rounded-xl bg-[#0C1220] border border-white/10 text-white text-xs focus:outline-none focus:border-[#00C49F]"
+                        />
+                        <Button size="sm" onClick={() => handleAddGoal(s)} icon={<Plus size={14} />}>
+                          Assign
+                        </Button>
+                      </div>
+                    </div>
+
                     {/* Status badges */}
                     <div className="flex flex-wrap gap-2 mt-3">
                       {s.submittedWork && (
@@ -371,12 +426,16 @@ export default function MentorDashboard() {
                       )}
                     </div>
 
-                    {/* Endorse button */}
+                    {/* Endorse button — only after the company has rated */}
                     {s.submittedWork && !s.endorsed && (
                       <div className="mt-4 pt-4 border-t border-white/10 flex justify-end">
-                        <Button variant="teal" size="sm" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={14} />}>
-                          Review & Endorse This Work
-                        </Button>
+                        {s.clientRating != null ? (
+                          <Button variant="success" size="sm" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={14} />}>
+                            Review & Endorse This Work
+                          </Button>
+                        ) : (
+                          <p className="text-[11px] text-[#FF9F1C]">⏳ You can endorse once the company rates this work.</p>
+                        )}
                       </div>
                     )}
                   </Card>
@@ -411,7 +470,7 @@ export default function MentorDashboard() {
                         <h3 className="text-base font-bold text-white">{s.activeProject}</h3>
                         <p className="text-xs text-slate-400 mt-0.5">Submitted by {s.full_name} · Company: {s.projectClient}</p>
                       </div>
-                      <span className="text-xl font-bold text-[#FF9F1C]">{s.clientRating}⭐</span>
+                      <span className="text-xl font-bold text-[#FF9F1C]">{s.clientRating != null ? `${s.clientRating}⭐` : 'Not rated yet'}</span>
                     </div>
                     <div className="p-3 rounded-2xl bg-[#060911] border border-white/8 text-xs text-slate-300 leading-relaxed">
                       <p className="font-bold text-slate-200 mb-1">How to review:</p>
@@ -427,9 +486,23 @@ export default function MentorDashboard() {
                         Open Submitted Work →
                       </a>
                     )}
-                    <Button variant="teal" className="w-full" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={15} />}>
-                      Sign & Officially Add to Student Portfolio
-                    </Button>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">Endorsement note for their portfolio (optional)</label>
+                      <textarea
+                        rows={2}
+                        value={endorseDrafts[s.id] || ''}
+                        onChange={e => setEndorseDrafts(prev => ({ ...prev, [s.id]: e.target.value }))}
+                        className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-xs focus:outline-none focus:border-[#00C49F] resize-none"
+                        placeholder="What did the student do well? This shows on their verified portfolio."
+                      />
+                    </div>
+                    {s.clientRating != null ? (
+                      <Button variant="success" className="w-full" onClick={() => endorseStudent(s.id)} icon={<CheckCircle2 size={15} />}>
+                        Sign & Officially Add to Student Portfolio
+                      </Button>
+                    ) : (
+                      <p className="text-xs text-[#FF9F1C] text-center">⏳ Waiting for the company to rate this work — you can endorse after their rating lands.</p>
+                    )}
                   </div>
                 ))
               )}
