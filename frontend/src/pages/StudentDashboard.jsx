@@ -67,8 +67,14 @@ export default function StudentDashboard() {
   const [newSkill, setNewSkill] = useState('');
   const [profSaved, setProfSaved] = useState(false);
 
-  // Submissions for metrics
+  // Submissions, applications, tracks & workspace settings
   const [submissionsCount, setSubmissionsCount] = useState(0);
+  const [verifiedSubmissions, setVerifiedSubmissions] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [tracksList, setTracksList] = useState([]);
+  const [selectedTrackId, setSelectedTrackId] = useState(profile?.track_id || '');
+  const [profYear, setProfYear] = useState(profile?.year_of_study || 3);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -79,6 +85,36 @@ export default function StudentDashboard() {
       supabase.from('projects').select('*, business_profile:business_profiles(*)').then(({data}) => {
         if(data) setProjects(data);
       });
+
+      // 1c. Fetch student's applications & tracks
+      supabase.from('applications')
+        .select('id, status, created_at, project:projects(id, title, deadline, status)')
+        .eq('student_id', user.id)
+        .order('created_at', { ascending: false })
+        .then(({ data }) => {
+          if (data) setApplications(data);
+        });
+
+      supabase.from('tracks').select('id, name').order('name').then(({ data }) => {
+        if (data) setTracksList(data);
+      });
+
+      // 1b. Fetch real verified submissions for this student
+      supabase.from('submissions')
+        .select(`
+          id, work_link, business_rating, business_feedback, mentor_endorsed, mentor_feedback, created_at,
+          project:projects(title, description, track:tracks(name), business_profile:business_profiles!business_id(company_name))
+        `)
+        .eq('student_id', user.id)
+        .eq('mentor_endorsed', true)
+        .not('business_rating', 'is', null)
+        .order('created_at', { ascending: false })
+        .then(({ data }) => {
+          if (data) {
+            setVerifiedSubmissions(data);
+            setSubmissionsCount(data.length);
+          }
+        });
 
       // 2. Fetch or Auto-Assign mentor assignment in real-time
       supabase.from('mentorships').select('*, mentor:users!mentorships_mentor_id_fkey(*), mentor_profile:mentor_profiles!mentorships_mentor_id_fkey(*)')
@@ -197,15 +233,27 @@ export default function StudentDashboard() {
 
   function handleSaveProfile(e) {
     e.preventDefault();
+    const matchedTrack = tracksList.find(t => t.id === selectedTrackId);
     updateProfile({
       full_name: profName,
       phone: profPhone,
       college_name: profCollege,
+      year_of_study: parseInt(profYear, 10) || 1,
+      track_id: selectedTrackId || profile?.track_id || null,
+      track: matchedTrack || profile?.track,
       bio: profBio,
       skills: profSkills,
     });
     setProfSaved(true);
     setTimeout(() => setProfSaved(false), 3000);
+  }
+
+  function handleCopyPortfolioLink() {
+    if (!user?.id) return;
+    const url = `${window.location.origin}/portfolio/${user.id}`;
+    navigator.clipboard?.writeText(url);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
   }
 
   const doneGoals  = goals.filter(g => g.status === 'done').length;
@@ -226,33 +274,27 @@ export default function StudentDashboard() {
         <SidebarNav />
 
         {/* Main Content Area */}
-        <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8 max-w-5xl">
+        <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-10 py-8 pb-28 lg:pb-10 max-w-6xl mx-auto">
           {/* Executive Overview Header */}
-          <div className="mb-8 p-6 rounded-2xl glass-panel relative overflow-hidden animate-fade-in shadow-2xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative z-10">
-              <div className="flex items-center gap-4">
-                <img src={logoImg} alt="Twin Connect Emblem" className="w-16 h-16 rounded-full object-contain flex-shrink-0 drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]" />
-                <div>
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
-                      <ShieldCheck size={13} /> Verified Student Profile
-                    </span>
-                    <TrackTag name={profile?.track?.name || 'Tech / Web Development'} />
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                    Welcome back, {profName.split(' ')[0]}
-                  </h1>
-                  <p className="text-slate-400 text-xs mt-1 flex items-center gap-3">
-                    <span>{profCollege}</span>
-                  </p>
-                </div>
+          <div className="mb-8 p-6 rounded-2xl bg-[#0C1220] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                <span className="text-[11px] font-mono text-[#10B981] uppercase tracking-wider font-semibold">
+                  {profile?.track?.name || 'Tech / Web Development'}
+                </span>
               </div>
-              <div className="flex flex-col sm:items-end gap-2">
-                <Button variant="primary" size="sm" onClick={() => switchTab('portfolio')} icon={<Sparkles size={14} />}>
-                  View Public Portfolio
-                </Button>
-                <span className="text-[10px] text-slate-400">{submissionsCount} Verified Projects</span>
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                Welcome back, {profName.split(' ')[0]}
+              </h1>
+              {profCollege && (
+                <p className="text-slate-400 text-xs mt-1">{profCollege}</p>
+              )}
+            </div>
+            <div className="flex flex-col sm:items-end gap-1.5">
+              <Button variant="primary" size="sm" onClick={() => switchTab('portfolio')} icon={<ExternalLink size={14} />}>
+                View Achievements
+              </Button>
+              <span className="text-[11px] font-mono text-slate-400">{submissionsCount} Verified Projects</span>
             </div>
           </div>
 
@@ -262,47 +304,32 @@ export default function StudentDashboard() {
 
               {/* METRICS OVERVIEW GRID */}
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                    <TrendingUp size={16} className="text-blue-400" />
-                    Overview & Progress
-                  </h2>
-                </div>
+                <h2 className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3">
+                  Overview & Progress
+                </h2>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  <div className="glass-card p-4.5 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <Award size={14} className="text-emerald-400" />
-                      <span className="font-medium">Verified Projects</span>
-                    </div>
-                    <p className="text-2xl font-bold text-white">{submissionsCount}</p>
-                    <p className="text-[11px] text-slate-400">{submissionsCount > 0 ? 'Completed Projects' : 'No projects completed yet'}</p>
+                  <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-4.5 flex flex-col justify-between">
+                    <span className="text-xs text-slate-400 font-medium mb-2">Verified Projects</span>
+                    <p className="text-2xl font-bold font-mono text-white">{submissionsCount}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{submissionsCount > 0 ? 'Completed' : 'None yet'}</p>
                   </div>
 
-                  <div className="glass-card p-4.5 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <Star size={14} className="text-amber-400" fill="#FBBF24" />
-                      <span className="font-medium">Client Rating</span>
-                    </div>
-                    <p className="text-2xl font-bold text-amber-400">{submissionsCount > 0 ? '5.0 / 5' : 'New Account'}</p>
-                    <p className="text-[11px] text-slate-400">{submissionsCount > 0 ? 'Verified Client Feedback' : 'Ready for First Project'}</p>
+                  <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-4.5 flex flex-col justify-between">
+                    <span className="text-xs text-slate-400 font-medium mb-2">Client Rating</span>
+                    <p className="text-2xl font-bold font-mono text-white">{submissionsCount > 0 ? '5.0 / 5' : '—'}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{submissionsCount > 0 ? 'Client feedback' : 'Ready for first project'}</p>
                   </div>
 
-                  <div className="glass-card p-4.5 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <CheckCircle2 size={14} className="text-blue-400" />
-                      <span className="font-medium">Goals Completed</span>
-                    </div>
-                    <p className="text-2xl font-bold text-blue-400">{doneGoals}/{totalGoals}</p>
-                    <p className="text-[11px] text-slate-400">{totalGoals > 0 ? `${Math.round((doneGoals / totalGoals) * 100)}% Completed` : 'No goals assigned yet'}</p>
+                  <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-4.5 flex flex-col justify-between">
+                    <span className="text-xs text-slate-400 font-medium mb-2">Goals Completed</span>
+                    <p className="text-2xl font-bold font-mono text-white">{doneGoals} / {totalGoals}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{totalGoals > 0 ? `${Math.round((doneGoals / totalGoals) * 100)}% completed` : 'No goals assigned'}</p>
                   </div>
 
-                  <div className="glass-card p-4.5 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-2">
-                      <TrendingUp size={14} className="text-emerald-400" />
-                      <span className="font-medium">Listed Skills</span>
-                    </div>
-                    <p className="text-2xl font-bold text-emerald-400">{profSkills.length}</p>
-                    <p className="text-[11px] text-slate-400">Added to Profile</p>
+                  <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-4.5 flex flex-col justify-between">
+                    <span className="text-xs text-slate-400 font-medium mb-2">Listed Skills</span>
+                    <p className="text-2xl font-bold font-mono text-white">{profSkills.length}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">Added to profile</p>
                   </div>
                 </div>
               </div>
@@ -372,8 +399,8 @@ export default function StudentDashboard() {
                       const isActive = step.status === 'active';
                       const isLocked = !step.unlocked;
                       return (
-                        <div key={step.id} className={`relative sm:pl-14 p-5 rounded-2xl transition-all ${isDone ? 'bg-[#10B981]/5 border border-[#10B981]/20' : ''} ${isActive ? 'glass-panel border-[#3B82F6]/50 shadow-[0_4px_24px_rgba(59,130,246,0.15)]' : ''} ${isLocked ? 'glass-panel opacity-50' : ''} ${!isDone && !isActive && !isLocked ? 'glass-panel' : ''}`}>
-                          <div className={`absolute left-3.5 top-1/2 -translate-y-1/2 hidden sm:flex w-4 h-4 rounded-full items-center justify-center border-2 text-[9px] font-bold z-10 ${isDone ? 'bg-[#10B981] border-[#10B981] text-[#070A14]' : ''} ${isActive ? 'bg-[#3B82F6] border-[#3B82F6] text-white' : ''} ${isLocked ? 'bg-[#0F1629] border-white/20 text-slate-500' : ''} ${!isDone && !isActive && !isLocked ? 'bg-[#0F1629] border-white/30 text-slate-400' : ''}`}>
+                        <div key={step.id} className={`relative sm:pl-14 p-5 rounded-2xl bg-[#0C1220] border transition-all ${isDone ? 'border-white/[0.08]' : ''} ${isActive ? 'border-[#2563EB]/60' : ''} ${isLocked ? 'border-white/[0.05] opacity-55' : ''}`}>
+                          <div className={`absolute left-3.5 top-1/2 -translate-y-1/2 hidden sm:flex w-4 h-4 rounded-full items-center justify-center border text-[9px] font-bold z-10 ${isDone ? 'bg-[#10B981] border-[#10B981] text-[#060911]' : ''} ${isActive ? 'bg-[#2563EB] border-[#2563EB] text-white' : ''} ${isLocked ? 'bg-[#060911] border-white/20 text-slate-500' : ''}`}>
                             {isDone ? '✓' : idx + 1}
                           </div>
                           <div className="flex items-start justify-between gap-4">
@@ -381,17 +408,17 @@ export default function StudentDashboard() {
                               <div className="flex items-center gap-2 mb-1 flex-wrap">
                                 <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${isDone ? 'text-[#10B981]' : isActive ? 'text-[#3B82F6]' : 'text-slate-500'}`}>{step.phase}</span>
                                 {isLocked && <Lock size={11} className="text-slate-500" />}
-                                {isActive && <span className="text-[9px] font-bold text-[#3B82F6] bg-[#3B82F6]/15 border border-[#3B82F6]/30 px-2 py-0.5 rounded-full">IN PROGRESS</span>}
+                                {isActive && <span className="text-[9px] font-mono font-semibold text-[#3B82F6] bg-[#2563EB]/10 border border-[#2563EB]/30 px-2 py-0.5 rounded">ACTIVE</span>}
                               </div>
-                              <p className={`text-[14px] font-bold ${isDone ? 'text-slate-400 line-through' : 'text-white'}`}>{step.title}</p>
-                              <p className="text-[11px] text-slate-400 leading-relaxed mt-0.5">{step.description}</p>
+                              <p className="text-[14px] font-bold text-white">{step.title}</p>
+                              <p className="text-[11.5px] text-slate-400 leading-relaxed mt-0.5">{step.description}</p>
                             </div>
                             {!isLocked && isActive && (
-                              <button onClick={() => switchTab(step.ctaRoute.replace('?tab=', ''))} className="flex-shrink-0 text-[11px] font-semibold text-white bg-[#3B82F6] hover:bg-blue-600 px-4 py-2 rounded-full transition-colors whitespace-nowrap shadow-md cursor-pointer">
+                              <button onClick={() => switchTab(step.ctaRoute.replace('?tab=', ''))} className="flex-shrink-0 text-[11px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 rounded-lg transition-colors whitespace-nowrap cursor-pointer">
                                 {step.ctaLabel} →
                               </button>
                             )}
-                            {isDone && <span className="flex-shrink-0 text-[11px] font-bold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-3 py-1 rounded-full whitespace-nowrap">✓ Completed</span>}
+                            {isDone && <span className="flex-shrink-0 text-[11px] font-mono font-semibold text-[#10B981] px-2.5 py-1 rounded-md bg-[#10B981]/10 border border-[#10B981]/20 whitespace-nowrap">Completed</span>}
                           </div>
                         </div>
                       );
@@ -406,13 +433,8 @@ export default function StudentDashboard() {
                   <div className="flex items-center gap-2 mb-1">
                     <Target size={18} className="text-[#3B82F6]" />
                     <h2 className="text-[17px] font-bold text-white tracking-tight">Assigned Industry Mentor</h2>
-                    {mentor && aiSnapshot?.assignedMentor?.matchScore && (
-                      <span className="text-[10px] font-mono font-bold text-[#10B981] bg-[#10B981]/15 border border-[#10B981]/30 px-2.5 py-0.5 rounded-full">
-                        {aiSnapshot.assignedMentor.matchScore}% Match Index
-                      </span>
-                    )}
                   </div>
-                  <p className="text-[11px] text-slate-400 ml-6">Verified practitioner assigned via IMME algorithmic matching.</p>
+                  <p className="text-[11px] text-slate-400 ml-6">Your paired practitioner for milestone reviews and technical sign-off.</p>
                 </div>
 
                 {mentor ? (
@@ -568,11 +590,18 @@ export default function StudentDashboard() {
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {filteredProjects.map(project => (
-                  <ProjectCard key={project.id} project={project} />
-                ))}
-              </div>
+              {filteredProjects.length === 0 ? (
+                <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-8 text-center space-y-2">
+                  <p className="text-sm font-bold text-white">No open projects match your filter</p>
+                  <p className="text-xs text-slate-400">New commercial briefs posted by verified companies will appear here in real time.</p>
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {filteredProjects.map(project => (
+                    <ProjectCard key={project.id} project={project} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -591,74 +620,154 @@ export default function StudentDashboard() {
               </div>
 
               <div className="space-y-6">
-                {DEMO_VERIFIED_PROJECTS.map(sub => (
-                  <Card key={sub.id} className="p-6">
-                    <div className="flex items-start justify-between gap-4 mb-4">
-                      <div>
-                        <div className="flex items-center gap-2 mb-2">
-                          <VerifiedBadge size="sm" />
-                          <TrackTag name={sub.project.track.name} />
+                {verifiedSubmissions.length === 0 ? (
+                  <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-8 text-center space-y-4">
+                    <ShieldCheck size={28} className="text-[#10B981] mx-auto" />
+                    <div className="space-y-1">
+                      <h3 className="text-base font-bold text-white">No Dual-Verified Credentials Yet</h3>
+                      <p className="text-xs text-slate-400 max-w-md mx-auto">
+                        Apply to a company project, complete your deliverables with your mentor, and your dual-signed credentials will appear here.
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={() => switchTab('projects')}>
+                      Browse Open Projects
+                    </Button>
+                  </div>
+                ) : (
+                  verifiedSubmissions.map(sub => (
+                    <Card key={sub.id} className="p-6">
+                      <div className="flex items-start justify-between gap-4 mb-4">
+                        <div>
+                          <div className="flex items-center gap-2 mb-2">
+                            <VerifiedBadge size="sm" />
+                            {sub.project?.track?.name && <TrackTag name={sub.project.track.name} />}
+                          </div>
+                          <h3 className="text-xl font-bold text-white">{sub.project?.title || 'Verified Project'}</h3>
+                          {sub.project?.business_profile?.company_name && (
+                            <p className="text-xs text-slate-400 mt-1 font-mono">
+                              Client: <strong className="text-white">{sub.project.business_profile.company_name}</strong>
+                            </p>
+                          )}
                         </div>
-                        <h3 className="text-xl font-bold text-white">{sub.project.title}</h3>
-                        <p className="text-xs text-slate-400 mt-1 font-mono">
-                          Client: <strong className="text-white">{sub.project.business_profile.company_name}</strong>
-                        </p>
+
+                        {sub.work_link && (
+                          <a
+                            href={sub.work_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 text-xs font-semibold text-[#10B981] bg-[#10B981]/10 px-3.5 py-1.5 rounded-lg border border-[#10B981]/30"
+                          >
+                            View Live Work <ExternalLink size={12} />
+                          </a>
+                        )}
                       </div>
 
-                      <a
-                        href={sub.work_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 text-xs font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-3.5 py-1.5 rounded-full border border-[#FF9F1C]/30"
-                      >
-                        View Live Work <ExternalLink size={12} />
-                      </a>
-                    </div>
+                      {sub.project?.description && (
+                        <p className="text-xs text-slate-300 mb-4 leading-relaxed">{sub.project.description}</p>
+                      )}
 
-                    <p className="text-xs text-slate-300 mb-4 leading-relaxed">{sub.project.description}</p>
+                      <div className="border-t border-white/10 pt-4 grid sm:grid-cols-2 gap-4">
+                        <div className="p-4 rounded-xl bg-[#060911] border border-white/10">
+                          <p className="text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                            <Star size={14} fill="#F59E0B" className="text-[#F59E0B]" /> Business Sign-Off
+                          </p>
+                          <RatingInput value={sub.business_rating} readonly size="sm" />
+                          {sub.business_feedback && (
+                            <p className="text-xs text-slate-300 mt-2 italic bg-white/5 p-2.5 rounded-lg">"{sub.business_feedback}"</p>
+                          )}
+                        </div>
 
-                    <div className="border-t border-white/10 pt-4 grid sm:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-card bg-[#060911] border border-white/10">
-                        <p className="text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
-                          <Star size={14} fill="#FF9F1C" className="text-[#FF9F1C]" /> Business Manager Sign-Off
-                        </p>
-                        <RatingInput value={sub.business_rating} readonly size="sm" />
-                        <p className="text-xs text-slate-300 mt-2 italic bg-white/5 p-2.5 rounded-xl">"{sub.business_feedback}"</p>
+                        <div className="p-4 rounded-xl bg-[#060911] border border-[#10B981]/30">
+                          <p className="text-xs font-bold text-[#10B981] mb-1.5">
+                            Industry Mentor Endorsement — Signed
+                          </p>
+                          {sub.mentor_feedback && (
+                            <p className="text-xs text-slate-200 italic bg-white/5 p-2.5 rounded-lg">"{sub.mentor_feedback}"</p>
+                          )}
+                        </div>
                       </div>
-
-                      <div className="p-4 rounded-card bg-[#00C49F]/10 border border-[#00C49F]/30">
-                        <p className="text-xs font-bold text-[#00C49F] mb-1.5 flex items-center gap-1.5">
-                          🎯 Industry Mentor Endorsement — Signed ✓
-                        </p>
-                        <p className="text-xs text-slate-200 italic bg-[#060911]/50 p-2.5 rounded-xl border border-[#00C49F]/20">"{sub.mentor_feedback}"</p>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  ))
+                )}
               </div>
             </div>
           )}
 
           {/* ── TAB 4: NOTIFICATIONS ─────────────────────────────────── */}
           {activeTab === 'notifications' && (
-            <div className="space-y-4 animate-fade-in max-w-2xl">
-              <h2 className="text-xl font-bold text-white mb-4">Notifications & WhatsApp Alerts</h2>
-              <div className="bg-[#0C1220] rounded-2xl border border-white/10 p-6 text-center space-y-2">
-                <p className="text-sm font-semibold text-white">No new notifications yet</p>
-                <p className="text-xs text-slate-400">
-                  Real-time updates for mentor assignments, application approvals, and dual endorsements will appear here.
-                </p>
+            <div className="space-y-4 animate-fade-in max-w-3xl">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-white">Activity & Alerts</h2>
+                <span className="text-xs font-mono text-slate-400">Real-time sync active</span>
+              </div>
+
+              <div className="bg-[#0C1220] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.06] overflow-hidden">
+                {mentor && (
+                  <div className="p-4 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-white">Mentor Paired: {mentor.full_name}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Your mentorship workspace is active.</p>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#10B981]">Active</span>
+                  </div>
+                )}
+                {applications.map(app => (
+                  <div key={app.id} className="p-4 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-white">Application: {app.project?.title || 'Project'}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Status: {app.status}</p>
+                    </div>
+                    <Link to={`/projects/${app.project?.id}`} className="text-xs font-semibold text-[#3B82F6] hover:underline">
+                      Open →
+                    </Link>
+                  </div>
+                ))}
+                {verifiedSubmissions.map(sub => (
+                  <div key={sub.id} className="p-4 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-white">Dual-Verified: {sub.project?.title}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Published to your public credential URL.</p>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#10B981]">{sub.business_rating}★</span>
+                  </div>
+                ))}
+                {!mentor && applications.length === 0 && verifiedSubmissions.length === 0 && (
+                  <div className="p-8 text-center space-y-2">
+                    <p className="text-sm font-semibold text-white">No workspace activity yet</p>
+                    <p className="text-xs text-slate-400">
+                      Apply to a commercial brief or complete your profile to start receiving real-time updates.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
 
-          {/* ── TAB 5: PROFILE SETTINGS ─────────────────────────────── */}
+          {/* ── TAB 5: PROFILE & WORKSPACE SETTINGS ───────────────────── */}
           {activeTab === 'profile' && (
             <div className="animate-fade-in space-y-6">
+              {/* Public Portfolio Link Bar */}
+              <div className="bg-[#0C1220] rounded-2xl border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-wider text-[#10B981] font-semibold">Public Credential URL</p>
+                  <p className="text-xs text-slate-300 mt-1 font-mono truncate max-w-md">
+                    {typeof window !== 'undefined' ? `${window.location.origin}/portfolio/${user?.id}` : `/portfolio/${user?.id}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Button type="button" size="sm" variant="secondary" onClick={handleCopyPortfolioLink}>
+                    {copiedLink ? 'Copied!' : 'Copy Link'}
+                  </Button>
+                  <Link to={user?.id ? `/portfolio/${user.id}` : '/auth'} target="_blank">
+                    <Button type="button" size="sm" icon={<ExternalLink size={13} />}>Open</Button>
+                  </Link>
+                </div>
+              </div>
+
               <form onSubmit={handleSaveProfile} className="space-y-6">
-                <div className="bg-[#0C1220] rounded-card border border-white/10 p-6 space-y-4">
-                  <h2 className="text-base font-bold text-white border-b border-white/10 pb-3 flex items-center gap-2">
-                    <User size={18} className="text-[#0052FF]" /> Account & Academic Details
+                <div className="bg-[#0C1220] rounded-2xl border border-white/[0.08] p-6 space-y-4">
+                  <h2 className="text-base font-bold text-white border-b border-white/[0.08] pb-3 flex items-center gap-2">
+                    <User size={18} className="text-[#3B82F6]" /> Account & Academic Details
                   </h2>
 
                   <div className="grid sm:grid-cols-2 gap-4">
@@ -669,7 +778,7 @@ export default function StudentDashboard() {
                         required
                         value={profName}
                         onChange={e => setProfName(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#2563EB] text-sm"
                       />
                     </div>
 
@@ -679,20 +788,50 @@ export default function StudentDashboard() {
                         type="tel"
                         value={profPhone}
                         onChange={e => setProfPhone(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#2563EB] text-sm"
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1.5">College / Institution</label>
-                    <input
-                      type="text"
-                      value={profCollege}
-                      onChange={e => setProfCollege(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#00C49F] text-sm"
-                    />
+                  <div className="grid sm:grid-cols-3 gap-4">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">College / University</label>
+                      <input
+                        type="text"
+                        value={profCollege}
+                        onChange={e => setProfCollege(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#2563EB] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">Year of Study</label>
+                      <select
+                        value={profYear}
+                        onChange={e => setProfYear(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#2563EB] text-sm"
+                      >
+                        {[1, 2, 3, 4, 5, 6].map(y => (
+                          <option key={y} value={y}>Year {y}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
+
+                  {tracksList.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">Specialization Track</label>
+                      <select
+                        value={selectedTrackId}
+                        onChange={e => setSelectedTrackId(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white focus:outline-none focus:border-[#2563EB] text-sm"
+                      >
+                        <option value="">Select career track...</option>
+                        {tracksList.map(t => (
+                          <option key={t.id} value={t.id}>{t.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1.5">Professional Bio</label>
@@ -700,14 +839,14 @@ export default function StudentDashboard() {
                       rows={3}
                       value={profBio}
                       onChange={e => setProfBio(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white resize-none focus:outline-none focus:border-[#00C49F] text-sm"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white resize-none focus:outline-none focus:border-[#2563EB] text-sm"
                     />
                   </div>
                 </div>
 
-                <div className="bg-[#0C1220] rounded-card border border-white/10 p-6 space-y-4">
-                  <h2 className="text-base font-bold text-white border-b border-white/10 pb-3 flex items-center gap-2">
-                    <Sparkles size={18} className="text-[#FF9F1C]" /> Skills Tags
+                <div className="bg-[#0C1220] rounded-2xl border border-white/[0.08] p-6 space-y-4">
+                  <h2 className="text-base font-bold text-white border-b border-white/[0.08] pb-3">
+                    Skills & Stack
                   </h2>
 
                   <div className="flex gap-2">
@@ -716,17 +855,17 @@ export default function StudentDashboard() {
                       value={newSkill}
                       onChange={e => setNewSkill(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddSkill(); } }}
-                      className="flex-1 px-4 py-2.5 rounded-full bg-[#060911] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#00C49F] text-sm"
-                      placeholder="Add a new skill (e.g. Docker, Python)..."
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#060911] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] text-sm"
+                      placeholder="Add a skill (e.g. TypeScript, Figma, SQL)..."
                     />
                     <Button type="button" size="sm" variant="secondary" onClick={handleAddSkill} icon={<Plus size={14} />}>
                       Add
                     </Button>
                   </div>
 
-                  <div className="flex flex-wrap gap-2 pt-2">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     {profSkills.map(skill => (
-                      <span key={skill} className="inline-flex items-center gap-1.5 text-xs px-3.5 py-1 rounded-full bg-[#00C49F]/15 text-[#00C49F] border border-[#00C49F]/30 font-bold">
+                      <span key={skill} className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg bg-white/[0.06] text-slate-200 border border-white/10 font-medium">
                         {skill}
                         <button type="button" onClick={() => handleRemoveSkill(skill)} className="hover:text-red-400 cursor-pointer">
                           <X size={12} />
@@ -738,8 +877,8 @@ export default function StudentDashboard() {
 
                 <div className="flex items-center justify-between">
                   {profSaved ? (
-                    <span className="text-xs font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-4 py-2 rounded-full">
-                      ✓ Profile details saved!
+                    <span className="text-xs font-semibold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-4 py-2 rounded-lg">
+                      Profile settings saved
                     </span>
                   ) : <div />}
 

@@ -63,11 +63,8 @@ export default function Navbar({ notificationCount = 0 }) {
         </div>
       </Link>
 
-      {/* ── Center: Clean Platform Tag ── */}
-      <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-xs text-slate-300">
-        <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span className="font-medium">Industry Mentorship & Verified Projects</span>
-      </div>
+      {/* ── Center Spacer ── */}
+      <div className="hidden md:block" />
 
       {/* ── Right Actions ── */}
       {user ? (

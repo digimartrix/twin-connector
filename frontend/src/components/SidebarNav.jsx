@@ -93,11 +93,11 @@ export default function SidebarNav() {
                 <NavLink
                   to={to}
                   className={`
-                    flex items-center gap-3 px-3.5 py-3 rounded-[18px]
-                    transition-all duration-200 group
+                    flex items-center gap-3 px-3.5 py-2.5 rounded-xl
+                    transition-all duration-150 group border
                     ${isActive
-                      ? 'bg-[#0052FF] text-white shadow-[0_4px_20px_rgba(0,82,255,0.35)]'
-                      : 'text-slate-400 hover:text-white hover:bg-white/[0.05]'
+                      ? 'bg-white/[0.08] text-white border-white/[0.14]'
+                      : 'border-transparent text-slate-400 hover:text-white hover:bg-white/[0.04]'
                     }
                   `}
                 >

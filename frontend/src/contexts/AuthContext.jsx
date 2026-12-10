@@ -259,7 +259,7 @@ export function AuthProvider({ children }) {
     }]);
 
     if (user.role === 'student') {
-      await supabase.from('student_profiles').upsert([{
+      const payload = {
         user_id: user.id,
         college_name: nextProf.college_name || '',
         year_of_study: typeof nextProf.year_of_study === 'number'
@@ -267,7 +267,9 @@ export function AuthProvider({ children }) {
           : parseInt(nextProf.year_of_study, 10) || 1,
         skills: nextProf.skills || [],
         bio: nextProf.bio || '',
-      }], { onConflict: 'user_id' });
+      };
+      if (nextProf.track_id) payload.track_id = nextProf.track_id;
+      await supabase.from('student_profiles').upsert([payload], { onConflict: 'user_id' });
     }
   }
 
