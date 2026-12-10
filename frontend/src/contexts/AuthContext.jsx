@@ -6,14 +6,36 @@ const AuthContext = createContext(null);
 async function fetchUserAndProfile(authUser) {
   if (!authUser?.id) return { user: null, profile: null };
 
-  const { data: dbUser } = await supabase
+  let { data: dbUser } = await supabase
     .from('users')
     .select('*')
     .eq('id', authUser.id)
     .maybeSingle();
 
-  const role = dbUser?.role || authUser.user_metadata?.role || 'student';
-  const full_name = dbUser?.full_name || authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'User';
+  const pendingRole = localStorage.getItem('tc_oauth_role');
+  const role = dbUser?.role || authUser.user_metadata?.role || (['student', 'mentor', 'business'].includes(pendingRole) ? pendingRole : 'student');
+  const full_name = dbUser?.full_name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'User';
+
+  // Auto-provision public.users & role profile on first OAuth sign-in
+  if (!dbUser) {
+    await supabase.from('users').upsert([{
+      id: authUser.id,
+      role,
+      full_name,
+      email: authUser.email || '',
+      phone: '',
+      status: 'active',
+    }]);
+
+    if (role === 'student') {
+      await supabase.from('student_profiles').upsert([{ user_id: authUser.id, skills: [] }], { onConflict: 'user_id' });
+    } else if (role === 'mentor') {
+      await supabase.from('mentor_profiles').upsert([{ user_id: authUser.id, verified: false }], { onConflict: 'user_id' });
+    } else if (role === 'business') {
+      await supabase.from('business_profiles').upsert([{ user_id: authUser.id, company_name: full_name, verified: false }], { onConflict: 'user_id' });
+    }
+    localStorage.removeItem('tc_oauth_role');
+  }
 
   let dbProf = null;
   const tableMap = {
@@ -199,6 +221,18 @@ export function AuthProvider({ children }) {
     if (error) throw new Error(error.message);
   }
 
+  async function signInWithGoogle(selectedRole = 'student') {
+    const safeRole = ['student', 'mentor', 'business'].includes(selectedRole) ? selectedRole : 'student';
+    localStorage.setItem('tc_oauth_role', safeRole);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth`,
+      },
+    });
+    if (error) throw new Error(error.message);
+  }
+
   async function updateProfile(updatedFields) {
     if (!user?.id) throw new Error('Not authenticated.');
     const nextUser = {
@@ -249,7 +283,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       session, user, profile, loading, dbConnected,
-      signIn, registerAccount, resetPassword, updateProfile, signOut,
+      signIn, signInWithGoogle, registerAccount, resetPassword, updateProfile, signOut,
     }}>
       {children}
     </AuthContext.Provider>
