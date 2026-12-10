@@ -114,7 +114,7 @@ export default function VerificationGraph() {
       {/* Animated SVG Dual-Signature Circuit */}
       <div className="relative py-5 z-10">
         <svg
-          viewBox="0 0 420 128"
+          viewBox="0 -14 420 158"
           className="w-full h-auto overflow-visible"
           aria-label="Dual verification workflow diagram"
         >
@@ -189,6 +189,11 @@ export default function VerificationGraph() {
               strokeOpacity="0.6"
               strokeWidth="1.5"
             />
+            <foreignObject x="0" y="0" width="48" height="48">
+              <div className="w-full h-full flex items-center justify-center">
+                <Code2 size={18} className="text-[#3B82F6]" />
+              </div>
+            </foreignObject>
             <text x="24" y="64" textAnchor="middle" fill="#94A3B8" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
               STUDENT
             </text>
@@ -204,6 +209,11 @@ export default function VerificationGraph() {
               stroke={activeIdx >= 1 ? '#F59E0B' : 'rgba(255,255,255,0.15)'}
               strokeWidth="1.5"
             />
+            <foreignObject x="0" y="0" width="48" height="48">
+              <div className="w-full h-full flex items-center justify-center">
+                <Building2 size={18} className="text-[#F59E0B]" />
+              </div>
+            </foreignObject>
             <text x="24" y="-6" textAnchor="middle" fill="#94A3B8" fontSize="9" fontFamily="JetBrains Mono, monospace">
               BUSINESS
             </text>
@@ -219,7 +229,12 @@ export default function VerificationGraph() {
               stroke={activeIdx >= 1 ? '#2563EB' : 'rgba(255,255,255,0.15)'}
               strokeWidth="1.5"
             />
-            <text x="24" y="138" textAnchor="middle" fill="#94A3B8" fontSize="9" fontFamily="JetBrains Mono, monospace">
+            <foreignObject x="0" y="0" width="48" height="48">
+              <div className="w-full h-full flex items-center justify-center">
+                <UserCheck size={18} className="text-[#3B82F6]" />
+              </div>
+            </foreignObject>
+            <text x="24" y="64" textAnchor="middle" fill="#94A3B8" fontSize="9" fontFamily="JetBrains Mono, monospace">
               MENTOR
             </text>
           </g>
@@ -245,26 +260,21 @@ export default function VerificationGraph() {
               stroke={activeIdx === 2 ? '#10B981' : 'rgba(255,255,255,0.15)'}
               strokeWidth="1.5"
             />
+            <foreignObject x="0" y="0" width="48" height="48">
+              <div className="w-full h-full flex items-center justify-center">
+                <ShieldCheck
+                  size={20}
+                  className={`transition-colors duration-300 ${
+                    activeIdx === 2 ? 'text-[#10B981]' : 'text-slate-400'
+                  }`}
+                />
+              </div>
+            </foreignObject>
             <text x="24" y="64" textAnchor="middle" fill={activeIdx === 2 ? '#10B981' : '#94A3B8'} fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
               VERIFIED
             </text>
           </g>
         </svg>
-
-        {/* Crisp Icon Overlays aligned to SVG nodes */}
-        <div className="pointer-events-none absolute inset-0 py-5">
-          <div className="relative w-full h-full">
-            <Code2 size={18} className="text-[#3B82F6] absolute left-[8.8%] top-[44%]" />
-            <Building2 size={18} className="text-[#F59E0B] absolute left-[48%] top-[18%]" />
-            <UserCheck size={18} className="text-[#3B82F6] absolute left-[48%] top-[71%]" />
-            <ShieldCheck
-              size={20}
-              className={`absolute right-[7.8%] top-[43%] transition-colors duration-300 ${
-                activeIdx === 2 ? 'text-[#10B981]' : 'text-slate-500'
-              }`}
-            />
-          </div>
-        </div>
       </div>
 
       {/* Live Credential Record Card */}
