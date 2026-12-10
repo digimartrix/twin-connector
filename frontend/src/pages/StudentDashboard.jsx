@@ -681,20 +681,11 @@ const MENTOR_POOL = [
           {activeTab === 'notifications' && (
             <div className="space-y-4 animate-fade-in max-w-2xl">
               <h2 className="text-xl font-bold text-white mb-4">Notifications & WhatsApp Alerts</h2>
-              <div className="bg-[#0C1220] rounded-card border border-white/10 divide-y divide-white/5 overflow-hidden">
-                {[
-                  { title: 'Mentor Priya Krishnan assigned to your guidance track', time: '2 hours ago', icon: '🎯' },
-                  { title: 'Nova Labs accepted your application for "Customer SaaS Analytics Portal"', time: '1 day ago', icon: '✅' },
-                  { title: 'Your deliverable was rated 5.0★ and dual-endorsed to your public portfolio', time: '3 days ago', icon: '⭐' },
-                ].map((item, idx) => (
-                  <div key={idx} className="p-4 flex items-start gap-4">
-                    <span className="text-2xl">{item.icon}</span>
-                    <div>
-                      <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <p className="text-xs text-slate-400 mt-1 font-mono">{item.time}</p>
-                    </div>
-                  </div>
-                ))}
+              <div className="bg-[#0C1220] rounded-2xl border border-white/10 p-6 text-center space-y-2">
+                <p className="text-sm font-semibold text-white">No new notifications yet</p>
+                <p className="text-xs text-slate-400">
+                  Real-time updates for mentor assignments, application approvals, and dual endorsements will appear here.
+                </p>
               </div>
             </div>
           )}

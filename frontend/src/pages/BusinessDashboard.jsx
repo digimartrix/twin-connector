@@ -186,7 +186,7 @@ export default function BusinessDashboard() {
             <div>
               <p className="text-[11px] text-[#3B82F6] font-semibold mb-0.5">🏢 Company Account</p>
               <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                Hi, {profile?.company_name || user?.full_name?.split(' ')[0] || 'Nova Labs'}!
+                Hi, {profile?.company_name || user?.full_name?.split(' ')[0] || 'Partner'}!
               </h1>
               <p className="text-slate-400 text-xs mt-1">
                 Post real projects → Students apply → Get verified work back, for free (or low-cost).
@@ -472,7 +472,7 @@ export default function BusinessDashboard() {
                     <Building2 size={28} className="text-[#FF9F1C]" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white">{profile?.company_name || 'Nova Labs'}</h3>
+                    <h3 className="text-lg font-bold text-white">{profile?.company_name || user?.full_name || 'Company Partner'}</h3>
                     <p className="text-sm text-slate-400">{profile?.industry || 'Enterprise SaaS'} · {profile?.location || 'Chennai, India'}</p>
                     <span className="inline-block mt-2 text-[11px] font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 border border-[#FF9F1C]/30 px-3 py-1 rounded-full">✓ Verified Company</span>
                   </div>

@@ -355,7 +355,7 @@ export default function AdminDashboard() {
     supabase.from('mentorships').insert([{
       student_id: student.id,
       mentor_id: mentor.id,
-      track_id: '11111111-0000-0000-0000-000000000001',
+      track_id: student.track_id || null,
       status: 'active'
     }]).then(() => {
       const newApproval = {

@@ -16,14 +16,7 @@ import OfflineBanner from '../components/OfflineBanner';
 import TrackTag from '../components/TrackTag';
 import { supabase } from '../lib/supabase';
 
-// ── Demo Data (simulating real students assigned to this mentor) ──────────────
-
-const ACTIVITY_FEED = [
-  { id: 'a1', icon: '✅', text: 'Vikram submitted work for Nova Labs project', time: '2 hours ago', type: 'submit' },
-  { id: 'a2', icon: '⭐', text: 'Nova Labs rated Vikram\'s work 5.0 stars', time: '1 hour ago', type: 'rating' },
-  { id: 'a3', icon: '📋', text: 'Ananya completed her first monthly task', time: '3 hours ago', type: 'goal' },
-  { id: 'a4', icon: '🔔', text: 'New student application waiting for your review', time: '5 hours ago', type: 'alert' },
-];
+const ACTIVITY_FEED = [];
 
 const MENTOR_TIPS = [
   'Review each student\'s work at least once per week.',
@@ -179,7 +172,7 @@ export default function MentorDashboard() {
                 Hi, {user?.full_name?.split(' ')[0] || 'Priya'}!
               </h1>
               <p className="text-slate-400 text-xs mt-1">
-                🏢 {user?.company || 'Google'} &nbsp;·&nbsp; 💼 {user?.designation || 'Staff Software Engineer'} &nbsp;·&nbsp; 👥 Guiding {students.length} students
+                {user?.company || 'Industry Partner'} &nbsp;·&nbsp; {user?.designation || 'Verified Mentor'} &nbsp;·&nbsp; Guiding {students.length} students
               </p>
             </div>
             <div className="flex flex-col sm:items-end gap-1.5">
@@ -482,17 +475,17 @@ export default function MentorDashboard() {
               <p className="text-[11px] text-slate-400 mb-5">This is how students and admins see you on the platform.</p>
               <div className="p-6 rounded-3xl bg-[#0C1220] border border-white/10 space-y-5">
                 <div className="flex items-center gap-5">
-                  <Avatar name={user?.full_name || 'Priya Krishnan'} size="xl" />
+                  <Avatar name={user?.full_name || 'Mentor'} size="xl" />
                   <div>
-                    <h3 className="text-lg font-bold text-white">{user?.full_name || 'Priya Krishnan'}</h3>
-                    <p className="text-sm text-slate-400">{user?.designation || 'Staff Software Engineer'} at {user?.company || 'Google'}</p>
-                    <span className="inline-block mt-2 text-[11px] font-bold text-[#00C49F] bg-[#00C49F]/10 border border-[#00C49F]/30 px-3 py-1 rounded-full">✓ Verified Industry Mentor</span>
+                    <h3 className="text-lg font-bold text-white">{user?.full_name || 'Verified Mentor'}</h3>
+                    <p className="text-sm text-slate-400">{user?.designation || 'Industry Mentor'}{user?.company ? ` at ${user.company}` : ''}</p>
+                    <span className="inline-block mt-2 text-[11px] font-bold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/30 px-3 py-1 rounded-full">✓ Verified Industry Mentor</span>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   {[
-                    { label: 'Company', value: user?.company || 'Google' },
-                    { label: 'Role', value: user?.designation || 'Staff Software Engineer' },
+                    { label: 'Company', value: user?.company || 'Not set' },
+                    { label: 'Role', value: user?.designation || 'Industry Mentor' },
                     { label: 'Students Mentored', value: students.length },
                     { label: 'Endorsements Given', value: endorsed.length },
                   ].map(item => (
