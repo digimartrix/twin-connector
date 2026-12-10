@@ -155,9 +155,14 @@ export default function Landing() {
               alt="Twin Connect"
               className="w-9 h-9 rounded-full object-contain transition-transform duration-200 group-hover:scale-105"
             />
-            <span className="font-display font-extrabold text-[19px] tracking-tight leading-none text-white">
-              TWIN<span className="text-[#10B981]">CONNECT</span>
-            </span>
+            <div>
+              <span className="font-display font-extrabold text-[18px] tracking-tight leading-none text-white block">
+                TWIN<span className="text-[#10B981]">CONNECT</span>
+              </span>
+              <span className="text-[10px] font-mono text-slate-400 tracking-wide hidden sm:block mt-0.5">
+                Prove What You Can Actually Do
+              </span>
+            </div>
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-[13.5px] font-medium text-slate-400">

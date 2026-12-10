@@ -127,9 +127,14 @@ export default function Auth() {
             alt="Twin Connect"
             className="w-16 h-16 rounded-full object-contain group-hover:scale-105 transition-transform drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]"
           />
-          <span className="font-display font-black text-2xl tracking-tight leading-none text-white group-hover:text-[#10B981] transition-colors">
-            TWIN<span className="text-[#10B981]">CONNECT</span>
-          </span>
+          <div>
+            <span className="font-display font-black text-2xl tracking-tight leading-none text-white group-hover:text-[#10B981] transition-colors block">
+              TWIN<span className="text-[#10B981]">CONNECT</span>
+            </span>
+            <span className="text-[11px] font-mono text-slate-400 tracking-wide block mt-1">
+              Prove What You Can Actually Do
+            </span>
+          </div>
         </div>
 
         {/* Main pitch */}

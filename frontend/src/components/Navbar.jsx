@@ -53,9 +53,14 @@ export default function Navbar({ notificationCount = 0 }) {
           className="w-9 h-9 rounded-full object-contain transition-transform duration-200 group-hover:scale-105"
           style={{ filter: 'drop-shadow(0 2px 10px rgba(0,0,0,0.6))' }}
         />
-        <span className="font-display font-black text-[18px] tracking-tight text-white hidden sm:block">
-          TWIN<span style={{ color: '#10B981' }}>CONNECT</span>
-        </span>
+        <div className="hidden sm:block">
+          <span className="font-display font-black text-[17px] tracking-tight text-white block leading-none">
+            TWIN<span style={{ color: '#10B981' }}>CONNECT</span>
+          </span>
+          <span className="text-[9.5px] font-mono text-slate-400 tracking-wide block mt-0.5">
+            Prove What You Can Actually Do
+          </span>
+        </div>
       </Link>
 
       {/* ── Center: Clean Platform Tag ── */}
