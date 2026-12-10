@@ -148,7 +148,7 @@ export default function Landing() {
     <div className="min-h-screen bg-[#060911] bg-grid text-slate-100 font-ui selection:bg-[#10B981] selection:text-[#060911]">
       {/* ── Header ────────────────────────────────── */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-[#060911]/90 backdrop-blur-xl border-b border-white/[0.08]">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="w-full max-w-[1600px] mx-auto px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
             <img
               src={logoImg}
@@ -185,7 +185,7 @@ export default function Landing() {
 
       {/* ── Hero Section ──────────────────────────── */}
       <section className="relative pt-24 pb-14 px-6 border-b border-white/[0.08] bg-radial-spotlight overflow-hidden">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
+        <div className="w-full max-w-[1600px] mx-auto grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6 space-y-6 animate-fade-up">
             <div className="inline-flex items-center gap-2.5 text-[11px] font-mono font-semibold tracking-wider uppercase text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-3.5 py-1.5 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
@@ -235,7 +235,7 @@ export default function Landing() {
 
       {/* ── Impact Benchmarks ─────────────────────── */}
       <section className="py-10 border-b border-white/[0.08] bg-[#0C1220]/60">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-8">
+        <div className="w-full max-w-[1600px] mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-8">
           {IMPACT_STATS.map((stat, idx) => (
             <div key={idx} className="space-y-1 border-l border-white/[0.08] pl-4 first:border-l-0 first:pl-0">
               <p className="text-2xl sm:text-3xl font-extrabold font-mono text-white tracking-tight">{stat.value}</p>
@@ -248,7 +248,7 @@ export default function Landing() {
 
       {/* ── How Dual Verification Works ───────────── */}
       <section id="how-it-works" ref={stepsRef} className="py-16 px-6 border-b border-white/[0.08]">
-        <div className={`max-w-7xl mx-auto reveal-base ${stepsVisible ? 'reveal-visible' : ''}`}>
+        <div className={`w-full max-w-[1600px] mx-auto reveal-base ${stepsVisible ? 'reveal-visible' : ''}`}>
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
             <div className="space-y-3 max-w-2xl">
               <span className="text-[11px] font-mono font-semibold tracking-wider uppercase text-[#3B82F6]">
@@ -295,7 +295,7 @@ export default function Landing() {
 
       {/* ── Interactive Career Tracks Explorer ────── */}
       <section id="tracks" ref={tracksRef} className="py-16 px-6 border-b border-white/[0.08] bg-[#0C1220]/40">
-        <div className={`max-w-7xl mx-auto reveal-base ${tracksVisible ? 'reveal-visible' : ''}`}>
+        <div className={`w-full max-w-[1600px] mx-auto reveal-base ${tracksVisible ? 'reveal-visible' : ''}`}>
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div className="space-y-2">
               <span className="text-[11px] font-mono font-semibold tracking-wider uppercase text-[#10B981]">
@@ -420,7 +420,7 @@ export default function Landing() {
 
       {/* ── Business & Hiring Managers Value ────────────────────── */}
       <section id="employers" ref={empRef} className="py-16 px-6 border-b border-white/[0.08]">
-        <div className={`max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center reveal-base ${empVisible ? 'reveal-visible' : ''}`}>
+        <div className={`w-full max-w-[1600px] mx-auto grid lg:grid-cols-12 gap-12 items-center reveal-base ${empVisible ? 'reveal-visible' : ''}`}>
           <div className="lg:col-span-6 space-y-5">
             <span className="text-[11px] font-mono font-semibold tracking-wider uppercase text-[#3B82F6]">
               03 / FOR BUSINESSES & STARTUPS
@@ -485,7 +485,7 @@ export default function Landing() {
 
       {/* ── FAQ Section ─────────────────────────────────────────── */}
       <section id="faq" ref={faqRef} className="py-16 px-6 border-b border-white/[0.08] bg-[#0C1220]/40">
-        <div className={`max-w-3xl mx-auto space-y-8 reveal-base ${faqVisible ? 'reveal-visible' : ''}`}>
+        <div className={`w-full max-w-5xl mx-auto space-y-8 reveal-base ${faqVisible ? 'reveal-visible' : ''}`}>
           <div className="text-center space-y-2">
             <span className="text-[11px] font-mono font-semibold tracking-wider uppercase text-[#3B82F6]">
               04 / FAQ
@@ -518,7 +518,7 @@ export default function Landing() {
 
       {/* ── Footer ──────────────────────────────────────────────── */}
       <footer className="py-10 px-6 bg-[#060911]">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="w-full max-w-[1600px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <img src={logoImg} alt="Twin Connect logo" className="w-7 h-7 object-contain" />
             <span className="font-display font-bold text-white text-[15px]">TWIN CONNECT</span>

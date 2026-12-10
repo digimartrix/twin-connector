@@ -337,7 +337,7 @@ export default function StudentDashboard() {
         <SidebarNav />
 
         {/* Main Content Area */}
-        <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-10 py-8 pb-28 lg:pb-10 max-w-6xl mx-auto">
+        <main className="flex-1 lg:ml-64 px-4 sm:px-6 lg:px-10 py-8 pb-28 lg:pb-10 max-w-[1440px] mx-auto">
           {/* Executive Overview Header */}
           <div className="mb-8 p-6 rounded-2xl bg-[#0C1220] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div>
