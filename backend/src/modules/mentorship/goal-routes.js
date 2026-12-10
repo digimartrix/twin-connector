@@ -2,6 +2,7 @@ import express from 'express';
 import { supabase } from '../../lib/supabase.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/roleGuard.js';
+import { notify } from '../../lib/notify.js';
 
 const router = express.Router();
 
@@ -41,6 +42,14 @@ router.put('/:id/complete', requireAuth, requireRole('student', 'mentor'), async
       .single();
 
     if (error) return res.status(400).json({ error: error.message });
+    if (mship.mentor_id && mship.mentor_id !== userId) {
+      await notify(mship.mentor_id, {
+        type: 'goal_completed',
+        title: 'Student completed a goal',
+        message: data.goal_text || 'A goal was marked complete.',
+        link: '/dashboard',
+      });
+    }
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });

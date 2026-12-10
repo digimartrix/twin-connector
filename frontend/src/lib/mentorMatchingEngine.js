@@ -40,7 +40,7 @@ const COMPANY_TIER = {
   // Tier 2 — 0.8
   flipkart: 0.8, paytm: 0.8, zomato: 0.8, swiggy: 0.8, razorpay: 0.8,
   freshworks: 0.8, zoho: 0.8, infosys: 0.8, wipro: 0.8, tcs: 0.8,
-  byju: 0.8, ola: 0.8, phonepe: 0.8, cred: 0.8,
+  byjus: 0.8, byju: 0.8, ola: 0.8, phonepe: 0.8, cred: 0.8,
   // Tier 3 — 0.6
   startup: 0.6, agency: 0.6, freelance: 0.5,
 };
@@ -80,18 +80,16 @@ function scoreTrackAlignment(student, mentor) {
   // Exact match
   if (mentorTracks.includes(studentTrack)) return { score: 1.0, reason: 'Exact track match' };
 
-  // Alias expansion
+  // Alias expansion: any student-track keyword found in the mentor's
+  // tracks, expertise, or bio counts as a partial match.
   const studentAliases = TRACK_ALIASES[studentTrack] || [];
-  for (const [track, aliases] of Object.entries(TRACK_ALIASES)) {
-    if (norm(track) === studentTrack) continue;
-    for (const alias of studentAliases) {
-      if (
-        mentorTracks.some(t => t.includes(alias)) ||
-        mentorExpertise.includes(alias) ||
-        mentorBio.includes(alias)
-      ) {
-        return { score: 0.75, reason: `Partial track match via "${alias}"` };
-      }
+  for (const alias of studentAliases) {
+    if (
+      mentorTracks.some(t => t.includes(alias)) ||
+      mentorExpertise.includes(alias) ||
+      mentorBio.includes(alias)
+    ) {
+      return { score: 0.75, reason: `Partial track match via "${alias}"` };
     }
   }
 
@@ -132,18 +130,22 @@ function scoreSkillOverlap(student, mentor) {
   };
 }
 
+// Default capacity when a mentor has no explicit maxStudents (matches DB default).
+const DEFAULT_MAX_STUDENTS = 5;
+
 // ── Factor C: Mentor Load / Availability ─────────────────────────────────────
 /**
  * Mentors with fewer students get a higher availability score.
- * Max capacity assumed: 5 students per mentor.
+ * Respects each mentor's own maxStudents, falling back to the default.
  */
-function scoreMentorLoad(mentor, MAX_CAPACITY = 5) {
+function scoreMentorLoad(mentor, maxCapacity) {
+  const cap = maxCapacity ?? mentor.maxStudents ?? DEFAULT_MAX_STUDENTS;
   const current = mentor.currentStudentCount || 0;
-  if (current >= MAX_CAPACITY) return { score: 0, reason: 'Mentor is at full capacity' };
-  const score = 1 - (current / MAX_CAPACITY);
+  if (current >= cap) return { score: 0, reason: 'Mentor is at full capacity' };
+  const score = 1 - (current / cap);
   return {
     score: clamp(score),
-    reason: `${current}/${MAX_CAPACITY} student slots used — ${MAX_CAPACITY - current} slot(s) free`,
+    reason: `${current}/${cap} student slots used — ${cap - current} slot(s) free`,
   };
 }
 
@@ -244,7 +246,7 @@ export function findBestMentor(student, mentors = []) {
   if (!student || mentors.length === 0) return [];
 
   const scored = mentors
-    .filter(m => (m.currentStudentCount || 0) < 5)  // only available mentors
+    .filter(m => (m.currentStudentCount || 0) < (m.maxStudents ?? DEFAULT_MAX_STUDENTS))
     .map(mentor => scorePair(student, mentor))
     .sort((a, b) => b.confidenceScore - a.confidenceScore);
 
@@ -279,18 +281,19 @@ export function batchAutoMatch(students = [], mentors = []) {
   });
 }
 
-// ── UTILITY: Get a colour for the confidence score ────────────────────────────
+// ── UTILITY: Colour + label share one scale ────────────────────────────────────
+const CONFIDENCE_BANDS = [
+  { min: 85, color: '#00C49F', label: 'Excellent match' },
+  { min: 70, color: '#34D399', label: 'Strong match' },
+  { min: 55, color: '#FF9F1C', label: 'Good match' },
+  { min: 40, color: '#FB923C', label: 'Moderate match' },
+  { min: 0,  color: '#FF4D4D', label: 'Weak match — review manually' },
+];
+
 export function getConfidenceColor(score) {
-  if (score >= 80) return '#00C49F'; // green
-  if (score >= 55) return '#FF9F1C'; // amber
-  return '#FF4D4D';                  // red
+  return CONFIDENCE_BANDS.find(b => score >= b.min).color;
 }
 
-// ── UTILITY: Get a label for the confidence score ─────────────────────────────
 export function getConfidenceLabel(score) {
-  if (score >= 85) return 'Excellent match';
-  if (score >= 70) return 'Strong match';
-  if (score >= 55) return 'Good match';
-  if (score >= 40) return 'Moderate match';
-  return 'Weak match — review manually';
+  return CONFIDENCE_BANDS.find(b => score >= b.min).label;
 }

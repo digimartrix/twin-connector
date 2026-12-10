@@ -8,6 +8,7 @@ import {
   GitBranch, ExternalLink, RotateCcw
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../lib/supabase';
 import Navbar from '../components/Navbar';
 import SidebarNav from '../components/SidebarNav';
 import BottomTabBar from '../components/BottomTabBar';
@@ -119,6 +120,7 @@ export default function Profile() {
   const [yearsExp,     setYearsExp]     = useState(profile?.years_experience || 0);
   const [linkedin,     setLinkedin]     = useState(profile?.linkedin_url || '');
   const [availability, setAvailability] = useState(profile?.availability_hours || '');
+  const [maxStudents,  setMaxStudents]  = useState(profile?.max_students ?? 5);
 
   // Business
   const [companyName, setCompanyName]   = useState(profile?.company_name || '');
@@ -132,8 +134,10 @@ export default function Profile() {
   const [newPass,   setNewPass]         = useState('');
   const [showPass,  setShowPass]        = useState(false);
   const [passSaved, setPassSaved]       = useState(false);
+  const [passError, setPassError]       = useState('');
 
   const [saved,     setSaved]           = useState(false);
+  const [saveError, setSaveError]       = useState('');
 
   useEffect(() => {
     if (profile) {
@@ -151,29 +155,33 @@ export default function Profile() {
   }, [profile, user]);
 
   /* ── Handlers ── */
+  async function persistAvatar(url) {
+    setAvatarUrl(url);
+    setSaveError('');
+    try {
+      await updateProfile({ avatar_url: url });
+      showSaved();
+    } catch (err) {
+      setSaveError(err.message || 'Could not save photo. Please try again.');
+    }
+  }
+
   function handlePhotoUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onloadend = () => {
-      const dataUrl = reader.result;
-      setAvatarUrl(dataUrl);
-      updateProfile({ avatar_url: dataUrl });
-      showSaved();
+      persistAvatar(reader.result);
     };
     reader.readAsDataURL(file);
   }
 
   function handlePreset(url) {
-    setAvatarUrl(url);
-    updateProfile({ avatar_url: url });
-    showSaved();
+    persistAvatar(url);
   }
 
   function handleRemovePhoto() {
-    setAvatarUrl('');
-    updateProfile({ avatar_url: '' });
-    showSaved();
+    persistAvatar('');
   }
 
   function handleAddSkill() {
@@ -181,22 +189,53 @@ export default function Profile() {
     if (s && !skills.includes(s)) { setSkills([...skills, s]); setNewSkill(''); }
   }
 
-  function handleSave(e) {
+  async function handleSave(e) {
     e.preventDefault();
+    setSaveError('');
     let data = { full_name: fullName, phone, location, avatar_url: avatarUrl };
     if (role === 'student')  data = { ...data, college_name: college, year_of_study: +year, bio, skills, github_url: github, portfolio_url: portfolio };
-    if (role === 'mentor')   data = { ...data, company, designation, years_experience: +yearsExp, linkedin_url: linkedin, availability_hours: availability };
+    if (role === 'mentor')   data = { ...data, company, designation, years_experience: +yearsExp, linkedin_url: linkedin, availability_hours: availability, max_students: Math.max(1, Math.min(20, +maxStudents || 5)) };
     if (role === 'business') data = { ...data, company_name: companyName, industry, company_size: companySize, website, gstin };
-    updateProfile(data);
-    showSaved();
+    try {
+      await updateProfile(data);
+      showSaved();
+    } catch (err) {
+      setSaveError(err.message || 'Could not save profile. Please try again.');
+    }
   }
 
-  function handlePasswordChange(e) {
+  async function handlePasswordChange(e) {
     e.preventDefault();
-    if (!newPass) return;
-    setPassSaved(true);
-    setOldPass(''); setNewPass('');
-    setTimeout(() => setPassSaved(false), 3500);
+    setPassError('');
+    if (!user?.email) {
+      setPassError('You must be signed in to change your password.');
+      return;
+    }
+    if (!oldPass) {
+      setPassError('Enter your current password.');
+      return;
+    }
+    if (!newPass || newPass.length < 8) {
+      setPassError('New password must be at least 8 characters.');
+      return;
+    }
+    try {
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: oldPass,
+      });
+      if (verifyError) {
+        setPassError('Current password is incorrect.');
+        return;
+      }
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPass });
+      if (updateError) throw updateError;
+      setPassSaved(true);
+      setOldPass(''); setNewPass('');
+      setTimeout(() => setPassSaved(false), 3500);
+    } catch (err) {
+      setPassError(err.message || 'Could not update password. Please try again.');
+    }
   }
 
   function showSaved() {
@@ -415,6 +454,8 @@ export default function Profile() {
                           <option value={2}>2nd Year</option>
                           <option value={3}>3rd Year</option>
                           <option value={4}>4th Year</option>
+                          <option value={5}>5th Year</option>
+                          <option value={6}>6th Year (Integrated)</option>
                         </Select>
                       </div>
                     </Grid2>
@@ -504,10 +545,16 @@ export default function Profile() {
                       <Input value={availability} onChange={e => setAvailability(e.target.value)} placeholder="e.g. 4 hours / week" />
                     </div>
                   </Grid2>
-                  <div>
-                    <FieldLabel>LinkedIn Profile URL</FieldLabel>
-                    <Input type="url" value={linkedin} onChange={e => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/yourprofile" />
-                  </div>
+                  <Grid2>
+                    <div>
+                      <FieldLabel>Max Students (1–20)</FieldLabel>
+                      <Input type="number" min={1} max={20} value={maxStudents} onChange={e => setMaxStudents(e.target.value)} />
+                    </div>
+                    <div>
+                      <FieldLabel>LinkedIn Profile URL</FieldLabel>
+                      <Input type="url" value={linkedin} onChange={e => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/yourprofile" />
+                    </div>
+                  </Grid2>
                 </SectionCard>
               )}
 
@@ -528,6 +575,7 @@ export default function Profile() {
                     <div>
                       <FieldLabel>Company Size</FieldLabel>
                       <Select value={companySize} onChange={e => setCompanySize(e.target.value)}>
+                        <option value="">Select size</option>
                         <option>1–10 Employees</option>
                         <option>10–25 Employees</option>
                         <option>25–50 Employees</option>
@@ -586,6 +634,12 @@ export default function Profile() {
                   </div>
                 </Grid2>
 
+                {passError && (
+                  <p className="text-[12px] text-red-400 bg-red-500/10 border border-red-500/20 px-3 py-2 rounded-lg">
+                    {passError}
+                  </p>
+                )}
+
                 <div className="flex items-center justify-between pt-1 flex-wrap gap-3">
                   {passSaved ? (
                     <span className="text-xs font-semibold text-green-400 flex items-center gap-1.5">
@@ -611,8 +665,10 @@ export default function Profile() {
                   <span className="text-xs font-semibold text-green-400 flex items-center gap-1.5 animate-fade-in">
                     <CheckCircle2 size={13} /> Profile saved successfully
                   </span>
+                ) : saveError ? (
+                  <span className="text-xs font-semibold text-red-400">{saveError}</span>
                 ) : (
-                  <span className="text-xs text-slate-600">All changes are saved locally and synced across roles.</span>
+                  <span className="text-xs text-slate-600">Changes save to your profile instantly.</span>
                 )}
 
                 <div className="flex items-center gap-3 ml-auto">

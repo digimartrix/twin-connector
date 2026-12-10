@@ -1,5 +1,6 @@
 // MentorDashboard — Premium industry mentor workspace
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users, CheckCircle2, MessageCircle, Star, Clock,
   Bell, UserCircle, LayoutDashboard, Award, TrendingUp,
@@ -16,8 +17,7 @@ import OfflineBanner from '../components/OfflineBanner';
 import TrackTag from '../components/TrackTag';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
-
-const ACTIVITY_FEED = [];
+import ActivityFeed from '../components/ActivityFeed';
 
 const MENTOR_TIPS = [
   'Review each student\'s work at least once per week.',
@@ -32,49 +32,19 @@ export default function MentorDashboard() {
   const [students, setStudents]     = useState([]);
   const [goalDrafts, setGoalDrafts] = useState({});
   const [endorseDrafts, setEndorseDrafts] = useState({});
+  const [selfProfile, setSelfProfile] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [tipIdx]                    = useState(Math.floor(Math.random() * MENTOR_TIPS.length));
 
   useEffect(() => {
     if (user?.id) {
-      supabase.from('mentorships')
-        .select(`
-          id, student_id, track_id, status,
-          student:users!mentorships_student_id_fkey(full_name, email, phone),
-          student_profile:student_profiles!mentorships_student_id_fkey(college_name, year_of_study),
-          submissions!submissions_student_id_fkey(*, project:projects(title, business_profile:business_profiles(company_name))),
-          mentor_goals!mentor_goals_mentorship_id_fkey(*)
-        `)
-        .eq('mentor_id', user.id)
+      fetchMentorStudents();
+      supabase.from('mentor_profiles')
+        .select('company, designation')
+        .eq('user_id', user.id)
+        .maybeSingle()
         .then(({ data }) => {
-          if (data) {
-             const mappedStudents = data.map(m => {
-                const total = m.mentor_goals ? m.mentor_goals.length : 0;
-                const done = m.mentor_goals ? m.mentor_goals.filter(g => g.status === 'done').length : 0;
-                // Get the most recent submission if any
-                const latestSubmission = (m.submissions && m.submissions.length > 0) ? m.submissions[0] : null;
-
-                return {
-                   id: m.student_id,
-                   mentorshipId: m.id,
-                   full_name: m.student?.full_name || 'Unknown Student',
-                   college: m.student_profile?.college_name || '',
-                   track: 'Track Specialization',
-                   phone: m.student?.phone || '',
-                   year: m.student_profile?.year_of_study ? m.student_profile.year_of_study + ' Year' : '',
-                   goalsTotal: total,
-                   goalsDone: done,
-                   activeProject: latestSubmission?.project?.title || 'No active submission',
-                   projectClient: latestSubmission?.project?.business_profile?.company_name || 'N/A',
-                   submittedWork: !!latestSubmission,
-                   workLink: latestSubmission ? latestSubmission.work_link : null,
-                   clientRating: latestSubmission ? latestSubmission.business_rating : null,
-                   endorsed: latestSubmission ? latestSubmission.mentor_endorsed : false,
-                   submission_id: latestSubmission ? latestSubmission.id : null,
-                };
-             });
-             setStudents(mappedStudents);
-          }
+          if (data) setSelfProfile(data);
         });
 
       // Realtime DB Listener for Live Mentor Updates
@@ -96,22 +66,26 @@ export default function MentorDashboard() {
     }
   }, [user]);
 
-  function fetchMentorStudents() {
+  async function fetchMentorStudents() {
     if (!user?.id) return;
-    supabase
-      .from('mentorships')
-      .select(`
-        id,
-        student_id,
-        student:users!mentorships_student_id_fkey(full_name, phone),
-        student_profile:student_profiles!mentorships_student_id_fkey(college_name, year_of_study),
-        submissions!submissions_student_id_fkey(id, work_link, business_rating, mentor_endorsed, project:projects(title, business_profile:business_profiles(company_name))),
-        mentor_goals!mentor_goals_mentorship_id_fkey(*)
-      `)
-      .eq('mentor_id', user.id)
-      .then(({ data }) => {
-        if (data) {
-           const mappedStudents = data.map(m => {
+    const [{ data: tracksData }, { data }] = await Promise.all([
+      supabase.from('tracks').select('id, name'),
+      supabase
+        .from('mentorships')
+        .select(`
+          id,
+          student_id,
+          track_id,
+          student:users!mentorships_student_id_fkey(full_name, phone),
+          student_profile:student_profiles!mentorships_student_id_fkey(college_name, year_of_study),
+          submissions!submissions_student_id_fkey(id, work_link, business_rating, mentor_endorsed, project:projects(title, business_profile:business_profiles(company_name))),
+          mentor_goals!mentor_goals_mentorship_id_fkey(*)
+        `)
+        .eq('mentor_id', user.id),
+    ]);
+    const trackNameById = Object.fromEntries((tracksData || []).map(t => [t.id, t.name]));
+    if (data) {
+      const mappedStudents = data.map(m => {
               const total = m.mentor_goals ? m.mentor_goals.length : 0;
               const done = m.mentor_goals ? m.mentor_goals.filter(g => g.status === 'done').length : 0;
               const latestSubmission = (m.submissions && m.submissions.length > 0) ? m.submissions[0] : null;
@@ -121,7 +95,7 @@ export default function MentorDashboard() {
                  mentorshipId: m.id,
                  full_name: m.student?.full_name || 'Unknown Student',
                  college: m.student_profile?.college_name || '',
-                 track: 'Track Specialization',
+                 track: (m.track_id && trackNameById[m.track_id]) || 'General',
                  phone: m.student?.phone || '',
                  year: m.student_profile?.year_of_study ? m.student_profile.year_of_study + ' Year' : '',
                  goalsTotal: total,
@@ -134,10 +108,9 @@ export default function MentorDashboard() {
                  endorsed: latestSubmission ? latestSubmission.mentor_endorsed : false,
                  submission_id: latestSubmission ? latestSubmission.id : null,
               };
-           });
-           setStudents(mappedStudents);
-        }
       });
+      setStudents(mappedStudents);
+    }
   }
 
   async function endorseStudent(student_id) {
@@ -203,7 +176,7 @@ export default function MentorDashboard() {
                 Hi, {user?.full_name?.split(' ')[0] || 'Priya'}!
               </h1>
               <p className="text-slate-400 text-xs mt-1">
-                {user?.company || 'Industry Partner'} &nbsp;·&nbsp; {user?.designation || 'Verified Mentor'} &nbsp;·&nbsp; Guiding {students.length} students
+                {selfProfile?.company || 'Industry Partner'} &nbsp;·&nbsp; {selfProfile?.designation || 'Verified Mentor'} &nbsp;·&nbsp; Guiding {students.length} students
               </p>
             </div>
             <div className="flex flex-col sm:items-end gap-1.5">
@@ -366,10 +339,20 @@ export default function MentorDashboard() {
                           <p className="text-xs text-slate-500 mt-0.5">Working on: <span className="text-slate-300 font-semibold">{s.activeProject}</span></p>
                         </div>
                       </div>
-                      <a href={`https://wa.me/${s.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366]/20 border border-[#25D366]/30 px-4 py-2 rounded-full hover:bg-[#25D366]/30 transition-all self-start">
-                        <MessageCircle size={14} /> Message on WhatsApp
-                      </a>
+                      <div className="flex flex-col gap-2 self-start">
+                        {s.mentorshipId && (
+                          <Link
+                            to={`/messages/${s.mentorshipId}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#3B82F6]/20 border border-[#3B82F6]/30 px-4 py-2 rounded-full hover:bg-[#3B82F6]/30 transition-all"
+                          >
+                            <MessageCircle size={14} /> Chat in Twin Connect
+                          </Link>
+                        )}
+                        <a href={`https://wa.me/${s.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366]/20 border border-[#25D366]/30 px-4 py-2 rounded-full hover:bg-[#25D366]/30 transition-all">
+                          <MessageCircle size={14} /> Message on WhatsApp
+                        </a>
+                      </div>
                     </div>
 
                     {/* Progress */}
@@ -528,16 +511,8 @@ export default function MentorDashboard() {
           {activeTab === 'activity' && (
             <div className="space-y-4 animate-fade-in">
               <h2 className="text-[17px] font-bold text-white mb-1">Recent Activity</h2>
-              <p className="text-[11px] text-slate-400 mb-5">Everything that happened across your mentoring workspace today.</p>
-              {ACTIVITY_FEED.map(item => (
-                <div key={item.id} className="flex items-start gap-4 p-4 rounded-2xl bg-[#0C1220] border border-white/10">
-                  <span className="text-xl mt-0.5">{item.icon}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white">{item.text}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{item.time}</p>
-                  </div>
-                </div>
-              ))}
+              <p className="text-[11px] text-slate-400 mb-5">Everything that happened across your mentoring workspace.</p>
+              <ActivityFeed limit={10} />
             </div>
           )}
 
@@ -551,14 +526,14 @@ export default function MentorDashboard() {
                   <Avatar name={user?.full_name || 'Mentor'} size="xl" />
                   <div>
                     <h3 className="text-lg font-bold text-white">{user?.full_name || 'Verified Mentor'}</h3>
-                    <p className="text-sm text-slate-400">{user?.designation || 'Industry Mentor'}{user?.company ? ` at ${user.company}` : ''}</p>
+                    <p className="text-sm text-slate-400">{selfProfile?.designation || 'Industry Mentor'}{selfProfile?.company ? ` at ${selfProfile.company}` : ''}</p>
                     <span className="inline-block mt-2 text-[11px] font-bold text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/30 px-3 py-1 rounded-full">✓ Verified Industry Mentor</span>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   {[
-                    { label: 'Company', value: user?.company || 'Not set' },
-                    { label: 'Role', value: user?.designation || 'Industry Mentor' },
+                    { label: 'Company', value: selfProfile?.company || 'Not set' },
+                    { label: 'Role', value: selfProfile?.designation || 'Industry Mentor' },
                     { label: 'Students Mentored', value: students.length },
                     { label: 'Endorsements Given', value: endorsed.length },
                   ].map(item => (

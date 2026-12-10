@@ -2,14 +2,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Plus } from 'lucide-react';
-import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import Button from '../components/Button';
 
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', '6th Year (Integrated)'];
 
 export default function StudentProfileSetup() {
-  const { user, reload } = useAuth();
+  const { updateProfile } = useAuth();
   const navigate = useNavigate();
 
   const [college,  setCollege]  = useState('');
@@ -37,16 +36,13 @@ export default function StudentProfileSetup() {
     setError('');
     setLoading(true);
     try {
-      const { error: err } = await supabase.from('student_profiles').upsert({
-        user_id: user.id,
+      // Single write path: persists to Supabase AND refreshes local auth state
+      await updateProfile({
         college_name:  college,
         year_of_study: YEARS.indexOf(year) + 1,
         bio,
         skills,
-      }, { onConflict: 'user_id' });
-
-      if (err) throw new Error(err.message);
-      await reload();
+      });
       navigate('/dashboard');
     } catch (err) {
       setError(err.message);
@@ -69,10 +65,11 @@ export default function StudentProfileSetup() {
         <form onSubmit={handleSubmit} className="bg-[#0E1422] rounded-card border border-white/15 p-8 space-y-5 shadow-2xl">
           {/* College */}
           <div>
-            <label className="text-[13px] font-medium text-slate-300 block mb-1.5">
+            <label htmlFor="setup-college" className="text-[13px] font-medium text-slate-300 block mb-1.5">
               College / University *
             </label>
             <input
+              id="setup-college"
               type="text"
               required
               value={college}
@@ -84,10 +81,11 @@ export default function StudentProfileSetup() {
 
           {/* Year */}
           <div>
-            <label className="text-[13px] font-medium text-slate-300 block mb-1.5">
+            <label htmlFor="setup-year" className="text-[13px] font-medium text-slate-300 block mb-1.5">
               Year of Study *
             </label>
             <select
+              id="setup-year"
               required
               value={year}
               onChange={e => setYear(e.target.value)}
@@ -100,11 +98,12 @@ export default function StudentProfileSetup() {
 
           {/* Skills */}
           <div>
-            <label className="text-[13px] font-medium text-slate-300 block mb-1.5">
+            <label htmlFor="setup-skill" className="text-[13px] font-medium text-slate-300 block mb-1.5">
               Skills & Tech Stack
             </label>
             <div className="flex gap-2 mb-2">
               <input
+                id="setup-skill"
                 type="text"
                 value={skillInput}
                 onChange={e => setSkillInput(e.target.value)}
@@ -126,6 +125,7 @@ export default function StudentProfileSetup() {
                     {skill}
                     <button
                       type="button"
+                      aria-label={`Remove skill ${skill}`}
                       onClick={() => removeSkill(skill)}
                       className="hover:text-red-400 transition-colors cursor-pointer"
                     >
@@ -139,10 +139,11 @@ export default function StudentProfileSetup() {
 
           {/* Bio */}
           <div>
-            <label className="text-[13px] font-medium text-slate-300 block mb-1.5">
+            <label htmlFor="setup-bio" className="text-[13px] font-medium text-slate-300 block mb-1.5">
               Short Professional Bio
             </label>
             <textarea
+              id="setup-bio"
               value={bio}
               onChange={e => setBio(e.target.value)}
               rows={3}
@@ -161,6 +162,13 @@ export default function StudentProfileSetup() {
           <Button type="submit" className="w-full" loading={loading} size="lg">
             Complete Setup & Launch Dashboard →
           </Button>
+          <button
+            type="button"
+            onClick={() => navigate('/onboarding/track')}
+            className="w-full text-center text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
+          >
+            ← Back to track selection
+          </button>
         </form>
       </div>
     </div>

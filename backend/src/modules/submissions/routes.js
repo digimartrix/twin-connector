@@ -2,6 +2,7 @@ import express from 'express';
 import { supabase } from '../../lib/supabase.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/roleGuard.js';
+import { notify } from '../../lib/notify.js';
 
 const router = express.Router();
 
@@ -133,7 +134,7 @@ router.post('/:id/rate', requireAuth, requireRole('business'), async (req, res) 
     // Verify business owns the project for this submission
     const { data: sub } = await supabase
       .from('submissions')
-      .select('id, project_id')
+      .select('id, project_id, student_id')
       .eq('id', req.params.id)
       .single();
 
@@ -157,6 +158,24 @@ router.post('/:id/rate', requireAuth, requireRole('business'), async (req, res) 
       .single();
 
     if (error) return res.status(400).json({ error: error.message });
+    await notify(sub.student_id, {
+      type: 'submission_rated',
+      title: `Your work was rated ${rating}/5`,
+      message: feedback || 'A company reviewed your submission.',
+      link: '/dashboard',
+    });
+    const { data: mship } = await supabase
+      .from('mentorships')
+      .select('mentor_id')
+      .eq('student_id', sub.student_id)
+      .eq('status', 'active')
+      .single();
+    await notify(mship?.mentor_id, {
+      type: 'endorsement_ready',
+      title: 'Submission ready for endorsement',
+      message: 'The company rated the work — it now needs your sign-off.',
+      link: `/submissions/${req.params.id}`,
+    });
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -198,6 +217,12 @@ router.post('/:id/endorse', requireAuth, requireRole('mentor'), async (req, res)
       .single();
 
     if (error) return res.status(400).json({ error: error.message });
+    await notify(sub.student_id, {
+      type: 'endorsed',
+      title: 'Mentor endorsed your work',
+      message: 'Your submission is now dual-verified on your portfolio.',
+      link: `/portfolio/${sub.student_id}`,
+    });
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });

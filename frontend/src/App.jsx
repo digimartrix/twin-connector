@@ -16,6 +16,8 @@ const BusinessDashboard   = lazy(() => import('./pages/BusinessDashboard'));
 const SubmissionReview    = lazy(() => import('./pages/SubmissionReview'));
 const AdminDashboard      = lazy(() => import('./pages/AdminDashboard'));
 const Notifications       = lazy(() => import('./pages/Notifications'));
+const Messages            = lazy(() => import('./pages/Messages'));
+const Conversation        = lazy(() => import('./pages/Conversation'));
 const Profile             = lazy(() => import('./pages/Profile'));
 const Legal               = lazy(() => import('./pages/Legal'));
 import CookieConsent      from './components/CookieConsent';
@@ -116,6 +118,12 @@ export default function App() {
             } />
             <Route path="/notifications" element={
               <RequireAuth><Notifications /></RequireAuth>
+            } />
+            <Route path="/messages" element={
+              <RequireAuth><Messages /></RequireAuth>
+            } />
+            <Route path="/messages/:id" element={
+              <RequireAuth><Conversation /></RequireAuth>
             } />
 
             {/* Admin */}

@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Settings, ChevronDown, Sparkles, HelpCircle, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useNotifications } from '../lib/useNotifications';
 import logoImg from '../assets/logo.png';
 
 const HERO_QUOTES = [
@@ -20,11 +21,13 @@ const ROLE_STYLE = {
   admin:    { color: '#0EA5E9', bg: 'rgba(14,165,233,0.15)', border: 'rgba(14,165,233,0.35)', label: 'System Admin' },
 };
 
-export default function Navbar({ notificationCount = 0 }) {
+export default function Navbar({ notificationCount }) {
   const { user, signOut } = useAuth();
+  const { unreadCount: liveCount } = useNotifications();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const count = notificationCount ?? liveCount;
 
   const role  = user?.role || 'student';
   const rs    = ROLE_STYLE[role] || ROLE_STYLE.student;
@@ -72,18 +75,18 @@ export default function Navbar({ notificationCount = 0 }) {
 
           {/* Bell */}
           <Link
-            to="/dashboard?tab=notifications"
-            aria-label="Notifications"
+            to="/notifications"
+            aria-label={`Notifications${count > 0 ? `, ${count} unread` : ''}`}
             className="relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors hover:bg-white/[0.08]"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
           >
             <Bell size={15} className="text-slate-400" />
-            {notificationCount > 0 && (
+            {count > 0 && (
               <span
                 className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white"
                 style={{ background: '#3B82F6' }}
               >
-                {notificationCount}
+                {count}
               </span>
             )}
           </Link>

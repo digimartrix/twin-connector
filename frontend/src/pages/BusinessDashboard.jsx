@@ -4,7 +4,7 @@ import {
   Plus, Star, CheckCircle2, FileText, Calendar, Users,
   Building2, ChevronRight, AlertCircle, ExternalLink,
   TrendingUp, Bell, UserCircle, LayoutDashboard, Briefcase,
-  MessageCircle, Eye
+  MessageCircle, Eye, Pencil, Trash2
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
@@ -34,6 +34,9 @@ export default function BusinessDashboard() {
   const [appsError, setAppsError]       = useState('');
 
   const [showPostModal, setShowPostModal] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
+  const [editForm, setEditForm]             = useState({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
+  const [deletingId, setDeletingId]         = useState(null);
   const [rateForms, setRateForms]         = useState({});
   const [form, setForm]                   = useState({ title: '', description: '', track: TRACKS[0], skills: '', deadline: '' });
   const [successMsg, setSuccessMsg]       = useState('');
@@ -209,6 +212,75 @@ export default function BusinessDashboard() {
       flash(`Failed to accept applicant: ${err.message}`);
     } finally {
       setAcceptingId(null);
+    }
+  }
+
+  function openEditModal(proj) {
+    setEditingProject(proj);
+    setEditForm({
+      title: proj.title || '',
+      description: proj.description || '',
+      track: proj.track?.name || TRACKS[0],
+      skills: (proj.skills_required || []).join(', '),
+      deadline: proj.deadline || '',
+    });
+  }
+
+  async function handleEditSave(e) {
+    e.preventDefault();
+    if (!editingProject) return;
+    try {
+      const { data: trackRow } = await supabase
+        .from('tracks')
+        .select('id, name')
+        .ilike('name', `%${editForm.track.split('/')[0].trim()}%`)
+        .limit(1)
+        .maybeSingle();
+      const updated = await api.put(`/projects/${editingProject.id}`, {
+        title: editForm.title,
+        description: editForm.description,
+        track_id: trackRow?.id || null,
+        skills_required: editForm.skills.split(',').map(s => s.trim()).filter(Boolean),
+        deadline: editForm.deadline || null,
+      });
+      setProjects(prev => prev.map(p =>
+        p.id === editingProject.id
+          ? { ...p, title: updated.title, description: updated.description, skills_required: updated.skills_required || [], deadline: updated.deadline, track: { name: trackRow?.name || p.track.name } }
+          : p
+      ));
+      setEditingProject(null);
+      flash('✅ Project updated.');
+    } catch (err) {
+      flash(`Failed to update project: ${err.message}`);
+    }
+  }
+
+  async function handleToggleStatus(proj) {
+    const next = proj.status === 'open' ? 'closed' : 'open';
+    try {
+      await api.put(`/projects/${proj.id}`, { status: next });
+      setProjects(prev => prev.map(p => p.id === proj.id ? { ...p, status: next } : p));
+      flash(next === 'closed' ? 'Project closed to new applications.' : 'Project reopened for applications.');
+    } catch (err) {
+      flash(`Failed to update status: ${err.message}`);
+    }
+  }
+
+  async function handleDelete(proj) {
+    if (deletingId !== proj.id) {
+      setDeletingId(proj.id);
+      setTimeout(() => setDeletingId(current => (current === proj.id ? null : current)), 5000);
+      return;
+    }
+    try {
+      await api.delete(`/projects/${proj.id}`);
+      setProjects(prev => prev.filter(p => p.id !== proj.id));
+      setApplications(prev => prev.filter(a => a.projectId !== proj.id));
+      setDeletingId(null);
+      flash('Project deleted.');
+    } catch (err) {
+      setDeletingId(null);
+      flash(`Cannot delete: ${err.message}`);
     }
   }
 
@@ -417,6 +489,34 @@ export default function BusinessDashboard() {
                         <span className="flex items-center gap-1"><Calendar size={12} className="text-[#FF9F1C]" /> Deadline: {proj.deadline}</span>
                         <span className="text-white font-bold">{proj.applicantsCount} student{proj.applicantsCount !== 1 ? 's' : ''} applied</span>
                       </div>
+                      <div className="flex items-center gap-2 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(proj)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                        >
+                          <Pencil size={12} /> Edit
+                        </button>
+                        {(proj.status === 'open' || proj.status === 'closed') && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(proj)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                          >
+                            {proj.status === 'open' ? 'Close' : 'Reopen'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(proj)}
+                          className={`inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all cursor-pointer ml-auto
+                            ${deletingId === proj.id
+                              ? 'text-white bg-red-500/25 border-red-500/50'
+                              : 'text-slate-500 hover:text-red-400 border-transparent hover:border-red-400/30'}`}
+                        >
+                          <Trash2 size={12} /> {deletingId === proj.id ? 'Confirm delete?' : 'Delete'}
+                        </button>
+                      </div>
                     </Card>
                   ))}
                 </div>
@@ -588,7 +688,7 @@ export default function BusinessDashboard() {
                   </div>
                 </div>
               ))}
-              {submissions.filter(s => s.rated).map(s => (
+              {submissions.filter(s => s.rated && !s.endorsed).map(s => (
                 <div key={s.id} className="p-5 rounded-3xl bg-[#0C1220] border border-[#00C49F]/20">
                   <div className="flex items-start justify-between gap-4">
                     <div>
@@ -679,6 +779,48 @@ export default function BusinessDashboard() {
             <div className="flex gap-3 pt-2">
               <Button type="button" variant="ghost" className="flex-1" onClick={() => setShowPostModal(false)}>Cancel</Button>
               <Button type="submit" className="flex-1" icon={<Plus size={14} />}>Publish Project</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* ── EDIT PROJECT MODAL ──────────────────────────────────────────────── */}
+      {editingProject && (
+        <Modal title="Edit Project" onClose={() => setEditingProject(null)}>
+          <form onSubmit={handleEditSave} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">What do you need done? *</label>
+              <input type="text" required value={editForm.title} onChange={e => setEditForm({ ...editForm, title: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
+                placeholder="e.g. Build a landing page for our product" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Which category does this fall under? *</label>
+              <select value={editForm.track} onChange={e => setEditForm({ ...editForm, track: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]">
+                {TRACKS.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Describe the work (what you want, what tools to use) *</label>
+              <textarea rows={3} required value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C] resize-none"
+                placeholder="Describe what the student should build or deliver..." />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Skills needed (comma-separated)</label>
+              <input type="text" value={editForm.skills} onChange={e => setEditForm({ ...editForm, skills: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]"
+                placeholder="e.g. React, Figma, Python" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Deadline (when do you need it by?)</label>
+              <input type="date" value={editForm.deadline} onChange={e => setEditForm({ ...editForm, deadline: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#060911] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF9F1C]" />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button type="button" variant="ghost" className="flex-1" onClick={() => setEditingProject(null)}>Cancel</Button>
+              <Button type="submit" className="flex-1" icon={<Pencil size={14} />}>Save Changes</Button>
             </div>
           </form>
         </Modal>

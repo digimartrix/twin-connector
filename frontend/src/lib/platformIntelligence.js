@@ -34,8 +34,26 @@ const SKILL_RARITY = {
   React: 1.0, Python: 1.0, Figma: 1.0, SEO: 1.0,
 };
 
+// Lowercased lookup — all skill comparisons run through here because
+// skill names arrive in arbitrary case ("GraphQL" vs "graphql").
+const RARITY_BY_SKILL = Object.fromEntries(
+  Object.entries(SKILL_RARITY).map(([k, v]) => [k.toLowerCase(), v])
+);
+function rarityOf(skill = '') {
+  return RARITY_BY_SKILL[String(skill).toLowerCase()] || 1.0;
+}
 
-const SENIORITY_SCORE = { 'Intern': 0, '1st Year': 1, '2nd Year': 2, '3rd Year': 3, '4th Year': 4 };
+
+// Normalise a year-of-study value (int 1-6, "3rd Year", "Postgraduate") to years.
+function seniorityYears(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  const str = String(value || '');
+  const num = parseInt(str, 10);
+  if (Number.isFinite(num)) return num;
+  if (/postgraduate|graduate/i.test(str)) return 5;
+  if (/intern/i.test(str)) return 0;
+  return 3;
+}
 
 // ─── UTIL HELPERS ────────────────────────────────────────────────────────────
 
@@ -48,26 +66,13 @@ function skillSimilarity(aSkills = [], bSkills = []) {
   let unionWeight = 0;
   const all = new Set([...aSet, ...bSet]);
   for (const s of all) {
-    const rarity = SKILL_RARITY[s] || 1.0;
+    const rarity = rarityOf(s);
     const inA = aSet.has(s);
     const inB = bSet.has(s);
     if (inA && inB) intersectionWeight += rarity;
     unionWeight += rarity;
   }
   return unionWeight === 0 ? 0 : intersectionWeight / unionWeight;
-}
-
-/** Cosine similarity between two numeric feature vectors */
-function cosineSimilarity(vecA, vecB) {
-  const dot  = vecA.reduce((sum, v, i) => sum + v * (vecB[i] || 0), 0);
-  const magA = Math.sqrt(vecA.reduce((s, v) => s + v * v, 0));
-  const magB = Math.sqrt(vecB.reduce((s, v) => s + v * v, 0));
-  return (magA && magB) ? dot / (magA * magB) : 0;
-}
-
-/** Sigmoid normaliser to convert raw scores to 0–100 range */
-function sigmoid100(x) {
-  return Math.round(100 / (1 + Math.exp(-x)));
 }
 
 /** Clamp a number between min and max */
@@ -90,7 +95,10 @@ function sortByDesc(arr, keyFn) { return [...arr].sort((a, b) => keyFn(b) - keyF
  *   E. Availability Factor       → 10% weight
  *
  * @param {object} student  — { track, skills, year_of_study }
- * @param {object[]} mentors — array of { expertise_domains, years_experience, availability_hours }
+ * @param {object[]} mentors — array of mentor objects. Accepts both the
+ *   legacy pool shape ({ expertise_domains, years_experience, availability_hours })
+ *   and the real DB-backed shape ({ skills, track, company, designation }):
+ *   missing expertise degrades to neutral scores with explanatory reasons.
  * @returns {object[]} mentors sorted by matchScore descending
  */
 export function rankMentorsForStudent(student, mentors = []) {
@@ -100,21 +108,25 @@ export function rankMentorsForStudent(student, mentors = []) {
 
   return sortByDesc(mentors.map(mentor => {
     // A. Track Alignment Score (0–1)
-    const mentorSkills  = mentor.expertise_domains || [];
-    const trackOverlap  = skillSimilarity(studentTrackSkills, mentorSkills);
+    const mentorSkills  = mentor.expertise_domains || mentor.skills || [];
+    const trackOverlap  = mentorSkills.length ? skillSimilarity(studentTrackSkills, mentorSkills) : 0.5;
 
     // B. Skill Overlap (explicit student skills vs mentor expertise)
     const studentSkills = student.skills || [];
-    const directOverlap = skillSimilarity(studentSkills, mentorSkills);
+    const directOverlap = mentorSkills.length && studentSkills.length
+      ? skillSimilarity(studentSkills, mentorSkills)
+      : 0.5;
 
     // C. Seniority Gap — optimal is 4–10 years gap
-    const studentYears = SENIORITY_SCORE[`${student.year_of_study || 3}th Year`] || student.year_of_study || 3;
+    const studentYears = seniorityYears(student.year_of_study ?? 3);
     const mentorYears  = mentor.years_experience || 5;
     const gap          = mentorYears - studentYears;
     const seniorityFit = gap >= 4 ? 1.0 : gap >= 2 ? 0.75 : gap >= 0 ? 0.5 : 0.1;
 
     // D. Domain Rarity Bonus
-    const rarityBonus = mentorSkills.reduce((acc, s) => acc + (SKILL_RARITY[s] || 1.0) - 1.0, 0) / (mentorSkills.length || 1);
+    const rarityBonus = mentorSkills.length
+      ? mentorSkills.reduce((acc, s) => acc + rarityOf(s) - 1.0, 0) / mentorSkills.length
+      : 0;
 
     // E. Availability (higher hours = better fit for active students)
     const hoursMatch = /week/.test(mentor.availability_hours || '')
@@ -253,7 +265,7 @@ export function generateLearningPath(state = {}) {
       status:      mentor ? 'done' : 'active',
       unlocked:    true,
       ctaLabel:    mentor ? 'Message My Mentor' : 'Complete My Profile',
-      ctaRoute:    mentor ? '#whatsapp' : '/profile',
+      ctaRoute:    mentor ? '/messages' : '/profile',
     },
     {
       id:          'phase-3',
@@ -277,7 +289,7 @@ export function generateLearningPath(state = {}) {
       status:      completedGoals >= 2 ? 'active' : 'locked',
       unlocked:    completedGoals >= 2,
       ctaLabel:    'Submit My Work',
-      ctaRoute:    `/projects/${activeProject?.id || 'proj-1'}`,
+      ctaRoute:    activeProject?.id ? `/projects/${activeProject.id}` : '/projects',
     },
     {
       id:          'phase-5',
@@ -289,7 +301,7 @@ export function generateLearningPath(state = {}) {
       status:      portfolioCount > 0 ? 'done' : 'locked',
       unlocked:    portfolioCount > 0,
       ctaLabel:    'See My Portfolio',
-      ctaRoute:    '/portfolio/demo-student-id',
+      ctaRoute:    '/portfolio',
     },
   ];
 

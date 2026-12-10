@@ -74,6 +74,61 @@ async function fetchUserAndProfile(authUser) {
   return { user: userObj, profile: profileObj };
 }
 
+// Pure helper (exported for tests): builds the role-profile upsert for updateProfile.
+// Every column listed here must exist in the schema (see 001 + 011).
+export function buildProfileUpsert(user, nextProf) {
+  if (user?.role === 'student') {
+    const row = {
+      user_id: user.id,
+      college_name: nextProf.college_name || '',
+      year_of_study: typeof nextProf.year_of_study === 'number'
+        ? nextProf.year_of_study
+        : parseInt(nextProf.year_of_study, 10) || 1,
+      skills: nextProf.skills || [],
+      bio: nextProf.bio || '',
+      github_url: nextProf.github_url || '',
+      portfolio_url: nextProf.portfolio_url || '',
+      avatar_url: nextProf.avatar_url || '',
+      location: nextProf.location || '',
+    };
+    if (nextProf.track_id) row.track_id = nextProf.track_id;
+    return { table: 'student_profiles', row };
+  }
+  if (user?.role === 'mentor') {
+    const row = {
+      user_id: user.id,
+      company: nextProf.company || '',
+      designation: nextProf.designation || '',
+      years_experience: Number.isFinite(+nextProf.years_experience) ? +nextProf.years_experience : 0,
+      linkedin_url: nextProf.linkedin_url || '',
+      availability_hours: nextProf.availability_hours || '',
+      avatar_url: nextProf.avatar_url || '',
+      location: nextProf.location || '',
+    };
+    if (nextProf.track_id) row.track_id = nextProf.track_id;
+    if (nextProf.max_students !== undefined) {
+      row.max_students = Math.max(1, Math.min(20, +nextProf.max_students || 5));
+    }
+    return { table: 'mentor_profiles', row };
+  }
+  if (user?.role === 'business') {
+    return {
+      table: 'business_profiles',
+      row: {
+        user_id: user.id,
+        company_name: nextProf.company_name || user.full_name || 'Company',
+        industry: nextProf.industry || '',
+        company_size: nextProf.company_size || '',
+        website: nextProf.website || '',
+        gstin: nextProf.gstin || '',
+        avatar_url: nextProf.avatar_url || '',
+        location: nextProf.location || '',
+      },
+    };
+  }
+  return null;
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
@@ -258,18 +313,9 @@ export function AuthProvider({ children }) {
       phone: nextUser.phone || '',
     }]);
 
-    if (user.role === 'student') {
-      const payload = {
-        user_id: user.id,
-        college_name: nextProf.college_name || '',
-        year_of_study: typeof nextProf.year_of_study === 'number'
-          ? nextProf.year_of_study
-          : parseInt(nextProf.year_of_study, 10) || 1,
-        skills: nextProf.skills || [],
-        bio: nextProf.bio || '',
-      };
-      if (nextProf.track_id) payload.track_id = nextProf.track_id;
-      await supabase.from('student_profiles').upsert([payload], { onConflict: 'user_id' });
+    const upsert = buildProfileUpsert(user, nextProf);
+    if (upsert) {
+      await supabase.from(upsert.table).upsert([upsert.row], { onConflict: 'user_id' });
     }
   }
 

@@ -31,8 +31,14 @@ const ROLE_NAV = {
     {
       to: '/dashboard?tab=notifications',
       icon: Bell,
-      label: 'Messages & Alerts',
-      desc: 'Updates from your mentor',
+      label: 'Activity',
+      desc: 'Updates & milestones',
+    },
+    {
+      to: '/messages',
+      icon: MessageCircle,
+      label: 'Messages',
+      desc: 'Chat with your mentor',
     },
     {
       to: '/dashboard?tab=profile',
@@ -44,13 +50,14 @@ const ROLE_NAV = {
   mentor: [
     { to: '/dashboard',      icon: LayoutDashboard, label: 'My Home',         desc: 'Overview of your students' },
     { to: '/students',       icon: Users,           label: 'My Students',     desc: 'Students you are guiding' },
-    { to: '/notifications',  icon: Bell,            label: 'Messages',        desc: 'Student updates & alerts' },
+    { to: '/messages',       icon: MessageCircle,   label: 'Messages',        desc: 'Chat with your students' },
+    { to: '/notifications',  icon: Bell,            label: 'Alerts',          desc: 'Student updates & alerts' },
     { to: '/profile',        icon: UserCircle,      label: 'My Profile',      desc: 'Edit your mentor details' },
   ],
   business: [
     { to: '/dashboard',     icon: LayoutDashboard, label: 'My Home',       desc: 'Your active projects' },
     { to: '/my-projects',   icon: Briefcase,       label: 'My Projects',   desc: 'Projects you have posted' },
-    { to: '/notifications', icon: MessageCircle,   label: 'Messages',      desc: 'Student submissions & updates' },
+    { to: '/notifications', icon: Bell,            label: 'Alerts',        desc: 'Student submissions & updates' },
     { to: '/profile',       icon: UserCircle,      label: 'Company Info',  desc: 'Edit company details' },
   ],
   admin: [

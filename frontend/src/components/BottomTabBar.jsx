@@ -1,7 +1,7 @@
 // BottomTabBar — Mobile floating dark navigation bar
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Search, FileText, User, Users, Bell, Briefcase } from 'lucide-react';
+import { Home, Search, FileText, User, Users, Bell, Briefcase, MessageCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 const ROLE_TABS = {
@@ -9,11 +9,13 @@ const ROLE_TABS = {
     { to: '/dashboard', icon: Home,     label: 'Home' },
     { to: '/projects',  icon: Search,   label: 'Browse' },
     { to: '/portfolio', icon: FileText, label: 'Portfolio' },
+    { to: '/messages',  icon: MessageCircle, label: 'Messages' },
     { to: '/profile',   icon: User,     label: 'Profile' },
   ],
   mentor: [
     { to: '/dashboard', icon: Home,  label: 'Home' },
     { to: '/students',  icon: Users, label: 'Students' },
+    { to: '/messages',  icon: MessageCircle, label: 'Messages' },
     { to: '/notifications', icon: Bell, label: 'Alerts' },
     { to: '/profile',   icon: User,  label: 'Profile' },
   ],
@@ -22,6 +24,12 @@ const ROLE_TABS = {
     { to: '/my-projects', icon: Briefcase, label: 'Projects' },
     { to: '/notifications', icon: Bell,    label: 'Alerts' },
     { to: '/profile',     icon: User,      label: 'Profile' },
+  ],
+  admin: [
+    { to: '/admin',         icon: Home,  label: 'Home' },
+    { to: '/admin/matches', icon: Users, label: 'Matches' },
+    { to: '/admin/verify',  icon: Bell,  label: 'Verify' },
+    { to: '/profile',       icon: User,  label: 'Profile' },
   ],
 };
 
@@ -49,7 +57,7 @@ export default function BottomTabBar() {
             {({ isActive }) => (
               <>
                 <Icon size={19} strokeWidth={isActive ? 2.2 : 1.5} />
-                <span className="text-[10px]">{label}</span>
+                <span className="text-[11px]">{label}</span>
               </>
             )}
           </NavLink>

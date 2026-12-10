@@ -3,9 +3,11 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import authRoutes from './modules/auth/routes.js';
 import mentorshipRoutes from './modules/mentorship/routes.js';
+import messageRoutes from './modules/mentorship/message-routes.js';
 import projectRoutes from './modules/projects/routes.js';
 import submissionRoutes from './modules/submissions/routes.js';
 import { generalRateLimit } from './middleware/rateLimit.js';
+import { supabase } from './lib/supabase.js';
 
 dotenv.config();
 
@@ -42,23 +44,39 @@ app.use(cors({
 app.use(express.json());
 
 // ─── Health check (UptimeRobot target) ───────────────────────
-app.get(['/health', '/api/health', '/api'], (_req, res) => res.json({ status: 'ok', service: 'twin-connect-api', supabase: 'connected' }));
+// Probes the real database connection: 200 when healthy, 503 when degraded.
+app.get(['/health', '/api/health', '/api'], async (_req, res) => {
+  try {
+    const { error } = await supabase.from('tracks').select('id').limit(1);
+    if (error) throw error;
+    res.json({ status: 'ok', service: 'twin-connect-api', supabase: 'connected' });
+  } catch (err) {
+    res.status(503).json({ status: 'degraded', service: 'twin-connect-api', supabase: 'unreachable', error: err.message });
+  }
+});
+
+// ─── Global throttle (100 req/min, after health so monitors stay unthrottled)
+app.use(generalRateLimit);
 
 // ─── Route modules (Mounted at both / and /api/) ──────────────────
 const router = express.Router();
-// Throttle auth (signup/login brute-force protection) on both mount points
-router.use('/auth',        generalRateLimit, authRoutes);
+router.use('/auth',        authRoutes);
 router.use('/mentorships', mentorshipRoutes);
+router.use('/mentorships', messageRoutes);
 router.use('/projects',    projectRoutes);
 router.use('/submissions', submissionRoutes);
 
 import goalRoutes from './modules/mentorship/goal-routes.js';
 import applicationRoutes from './modules/projects/application-routes.js';
 import portfolioRoutes from './modules/projects/portfolio-routes.js';
+import notificationRoutes from './modules/notifications/routes.js';
+import adminRoutes from './modules/admin/routes.js';
 
 router.use('/goals',        goalRoutes);
 router.use('/applications', applicationRoutes);
 router.use('/students',     portfolioRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/admin', adminRoutes);
 
 app.use('/api', router);
 app.use('/', router);

@@ -2,6 +2,7 @@ import express from 'express';
 import { supabase } from '../../lib/supabase.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/roleGuard.js';
+import { notify, notifyAdmins } from '../../lib/notify.js';
 
 const router = express.Router();
 
@@ -33,6 +34,12 @@ router.post('/request', requireAuth, requireRole('student'), async (req, res) =>
     }).select().single();
 
     if (error) return res.status(400).json({ error: error.message });
+    await notifyAdmins({
+      type: 'mentor_requested',
+      title: 'New mentorship request',
+      message: `${req.user.full_name || 'A student'} requested a mentor.`,
+      link: '/admin',
+    });
     res.status(201).json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -60,7 +67,22 @@ router.get('/', requireAuth, async (req, res) => {
 
     const { data, error } = await query.order('created_at', { ascending: false });
     if (error) return res.status(400).json({ error: error.message });
-    res.json(data);
+
+    // Attach per-conversation unread counts for the caller
+    const ids = (data || []).map((m) => m.id);
+    const counts = {};
+    if (ids.length > 0) {
+      const { data: unread } = await supabase
+        .from('messages')
+        .select('mentorship_id')
+        .in('mentorship_id', ids)
+        .neq('sender_id', id)
+        .eq('read', false);
+      (unread || []).forEach((r) => {
+        counts[r.mentorship_id] = (counts[r.mentorship_id] || 0) + 1;
+      });
+    }
+    res.json((data || []).map((m) => ({ ...m, unread_count: counts[m.id] || 0 })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -126,6 +148,18 @@ router.post('/:id/assign', requireAuth, requireRole('admin'), async (req, res) =
     if (error) return res.status(400).json({ error: error.message });
     if (!data) return res.status(404).json({ error: 'Mentorship not found or already active.' });
 
+    await notify(data.student_id, {
+      type: 'mentor_assigned',
+      title: 'Mentor assigned',
+      message: 'A verified industry mentor has been assigned to you.',
+      link: '/dashboard',
+    });
+    await notify(data.mentor_id, {
+      type: 'student_assigned',
+      title: 'New student assigned',
+      message: 'A new student has been assigned to your mentorship.',
+      link: '/students',
+    });
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -162,7 +196,7 @@ router.post('/:id/goals', requireAuth, requireRole('mentor'), async (req, res) =
     // Verify mentor owns this mentorship
     const { data: mship } = await supabase
       .from('mentorships')
-      .select('id')
+      .select('id, student_id')
       .eq('id', mentorship_id)
       .eq('mentor_id', req.user.id)
       .eq('status', 'active')
@@ -178,6 +212,12 @@ router.post('/:id/goals', requireAuth, requireRole('mentor'), async (req, res) =
     }).select().single();
 
     if (error) return res.status(400).json({ error: error.message });
+    await notify(mship.student_id, {
+      type: 'goal_assigned',
+      title: 'New goal from your mentor',
+      message: goal_text,
+      link: '/dashboard',
+    });
     res.status(201).json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });

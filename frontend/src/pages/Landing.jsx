@@ -399,7 +399,15 @@ export default function Landing() {
                   ))}
                 </div>
 
-                <Link to={`/auth?track=${encodeURIComponent(activeTrack.name)}`} className="flex-shrink-0">
+                <Link
+                  to="/auth?mode=signup&role=student"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem('tc_track_hint', activeTrack.name);
+                    } catch { /* private mode: hint is best-effort */ }
+                  }}
+                  className="flex-shrink-0"
+                >
                   <Button size="sm" icon={<ArrowRight size={14} />}>
                     Enroll in Track
                   </Button>

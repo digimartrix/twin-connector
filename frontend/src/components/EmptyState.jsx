@@ -4,8 +4,8 @@ import React from 'react';
 const PRESETS = {
   matching: {
     icon: '⚡',
-    title: 'Mentor Matching in Progress',
-    description: 'We\'re assigning a verified mentor in your track. You\'ll be notified as soon as your match is finalized.',
+    title: 'Mentor Request Pending',
+    description: 'Your request is with our admin team. You\'ll be notified as soon as a verified mentor is assigned.',
   },
   'no-projects': {
     icon: '📂',

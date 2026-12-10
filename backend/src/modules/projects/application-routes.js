@@ -2,6 +2,7 @@ import express from 'express';
 import { supabase } from '../../lib/supabase.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/roleGuard.js';
+import { notify } from '../../lib/notify.js';
 
 const router = express.Router();
 
@@ -43,7 +44,39 @@ router.post('/:id/accept', requireAuth, requireRole('business'), async (req, res
       .update({ status: 'in_progress' })
       .eq('id', app.project_id);
 
+    await notify(app.student_id, {
+      type: 'application_accepted',
+      title: 'Application accepted',
+      message: 'A company accepted your application — you can now submit work.',
+      link: `/projects/${app.project_id}`,
+    });
     res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /applications/:id — student withdraws their own pending application.
+// Accepted applications are part of an active work relationship and stay.
+router.delete('/:id', requireAuth, requireRole('student'), async (req, res) => {
+  try {
+    const { data: app } = await supabase
+      .from('applications')
+      .select('id, student_id, status')
+      .eq('id', req.params.id)
+      .single();
+
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    if (app.student_id !== req.user.id) {
+      return res.status(403).json({ error: 'Not your application.' });
+    }
+    if (app.status !== 'applied') {
+      return res.status(400).json({ error: 'Only pending applications can be withdrawn.' });
+    }
+
+    const { error } = await supabase.from('applications').delete().eq('id', req.params.id);
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ message: 'Application withdrawn.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

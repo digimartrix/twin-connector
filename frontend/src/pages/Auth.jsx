@@ -15,7 +15,7 @@ const ROLE_OPTIONS = [
 export default function Auth() {
   const [params]    = useSearchParams();
   const navigate    = useNavigate();
-  const { user, signIn, signInWithGoogle, registerAccount, resetPassword } = useAuth();
+  const { user, profile, loading: authLoading, signIn, signInWithGoogle, registerAccount, resetPassword } = useAuth();
 
   const [mode,     setMode]     = useState(params.get('mode') === 'login' ? 'login' : 'signup');
   const [role,     setRole]     = useState(params.get('role') || 'student');
@@ -40,11 +40,14 @@ export default function Auth() {
   }, [params]);
 
   useEffect(() => {
-    if (user) {
+    if (user && !authLoading) {
       if (user.role === 'admin') navigate('/admin', { replace: true });
+      else if (user.role === 'student' && !profile?.track_id && !(profile?.skills?.length)) {
+        navigate('/onboarding/track', { replace: true });
+      }
       else navigate('/dashboard', { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, profile, authLoading, navigate]);
 
   async function handleGoogleAuth() {
     setError('');
@@ -103,6 +106,7 @@ export default function Auth() {
         authedUser = await signIn({ email, password });
       }
       if (authedUser?.role === 'admin') navigate('/admin');
+      else if (mode === 'signup' && authedUser?.role === 'student') navigate('/onboarding/track');
       else navigate('/dashboard');
     } catch (err) {
       setError(err.message || 'Authentication failed. Please check your credentials.');

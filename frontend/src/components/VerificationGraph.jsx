@@ -100,7 +100,7 @@ export default function VerificationGraph() {
           })}
         </div>
         <span
-          className="text-[10px] font-mono font-bold px-2 py-0.5 rounded border transition-colors duration-300"
+          className="text-[11px] font-mono font-bold px-2 py-0.5 rounded border transition-colors duration-300"
           style={{
             color: stage.statusColor,
             borderColor: `${stage.statusColor}40`,

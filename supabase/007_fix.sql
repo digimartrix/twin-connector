@@ -15,11 +15,14 @@ where a.id > b.id
   and a.project_id = b.project_id
   and a.student_id = b.student_id;
 
--- Idempotent constraint add.
+-- Idempotent constraint add (a UNIQUE constraint creates an implicit index,
+-- so re-runs raise duplicate_table, not duplicate_object — check first).
 do $$
 begin
-  alter table public.submissions
-    add constraint submissions_project_student_unique unique (project_id, student_id);
-exception when duplicate_object then
-  null;
+  if not exists (
+    select 1 from pg_constraint where conname = 'submissions_project_student_unique'
+  ) then
+    alter table public.submissions
+      add constraint submissions_project_student_unique unique (project_id, student_id);
+  end if;
 end $$;

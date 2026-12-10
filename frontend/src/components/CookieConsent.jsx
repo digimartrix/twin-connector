@@ -23,7 +23,7 @@ export default function CookieConsent() {
     <aside
       role="dialog"
       aria-label="Cookie consent"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#0C1220] border border-white/15 rounded-2xl p-4 shadow-2xl"
+      className="fixed bottom-24 lg:bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#0C1220] border border-white/15 rounded-2xl p-4 shadow-2xl"
     >
       <div className="flex items-start gap-3">
         <Shield size={18} className="text-[#10B981] flex-shrink-0 mt-0.5" />

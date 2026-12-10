@@ -1,29 +1,23 @@
 // Notifications — Dark spatial notification center
-import React, { useState, useEffect } from 'react';
-import { Bell } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import SidebarNav from '../components/SidebarNav';
 import BottomTabBar from '../components/BottomTabBar';
 import NotificationItem from '../components/NotificationItem';
 import EmptyState from '../components/EmptyState';
 import OfflineBanner from '../components/OfflineBanner';
+import { useNotifications } from '../lib/useNotifications';
 
 
 
 export default function Notifications() {
-  const { user } = useAuth();
-  const [notifications, setNotifications] = useState([]);
+  const navigate = useNavigate();
+  const { notifications, unreadCount, loading, markRead, markAllRead } = useNotifications();
 
-  useEffect(() => {
-    // In the future: Fetch notifications from Supabase
-    setNotifications([]);
-  }, []);
-
-  const unreadCount = notifications.filter(n => !n.read).length;
-
-  function markAllRead() {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  function handleSelect(n) {
+    markRead(n.id);
+    if (n.link) navigate(n.link);
   }
 
   return (
@@ -54,11 +48,15 @@ export default function Notifications() {
             </div>
 
             <div className="bg-[#0E1422] rounded-card border border-white/10 overflow-hidden shadow-2xl">
-              {notifications.length === 0 ? (
+              {loading ? (
+                <div className="p-10 flex items-center justify-center">
+                  <div className="w-8 h-8 border-2 border-[#F5A623] border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : notifications.length === 0 ? (
                 <EmptyState preset="no-notifications" />
               ) : (
                 notifications.map(n => (
-                  <NotificationItem key={n.id} notification={n} />
+                  <NotificationItem key={n.id} notification={n} onSelect={handleSelect} />
                 ))
               )}
             </div>

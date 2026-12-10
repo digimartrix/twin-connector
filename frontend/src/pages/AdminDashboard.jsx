@@ -1,5 +1,6 @@
 // AdminDashboard — Platform control center with Intelligent Mentor-Student Matching Engine
 import React, { useState, useEffect, useCallback } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   CheckCircle2, ShieldCheck, AlertTriangle, Users, Building2,
   UserCheck, XCircle, Zap, ChevronDown, ChevronUp, Info,
@@ -11,6 +12,7 @@ import Button from '../components/Button';
 import Avatar from '../components/Avatar';
 import Card from '../components/Card';
 import OfflineBanner from '../components/OfflineBanner';
+import AnalyticsPanel from '../components/AnalyticsPanel';
 import SidebarNav from '../components/SidebarNav';
 import BottomTabBar from '../components/BottomTabBar';
 import {
@@ -234,7 +236,15 @@ function MatchCard({ result, onApprove, onSkip }) {
 // ─────────────────────────────────────────────────────────────────────────────
 export default function AdminDashboard() {
   const { user } = useAuth();
+  const { section } = useParams();
   const [activeTab, setActiveTab] = useState('overview');
+
+  // Deep links: /admin/matches -> matches tab, /admin/verify -> verify tabs
+  useEffect(() => {
+    if (section === 'matches') setActiveTab('matches');
+    else if (section === 'verify') setActiveTab('mentors');
+    else if (!section) setActiveTab('overview');
+  }, [section]);
 
   const [unmatchedStudents, setUnmatchedStudents] = useState([]);
   const [matchResults, setMatchResults] = useState([]);
@@ -243,6 +253,7 @@ export default function AdminDashboard() {
   const [pendingBiz, setPendingBiz] = useState([]);
   const [mentorPool, setMentorPool] = useState([]);
   const [liveStats, setLiveStats] = useState({ students: 0, mentors: 0, companies: 0, projects: 0, credentials: 0, activeMentorships: 0 });
+  const [analytics, setAnalytics] = useState(null);
 
   const [isRunning, setIsRunning]   = useState(false);
   const [ranAt, setRanAt]           = useState(null);
@@ -252,6 +263,9 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function fetchData() {
       // 1. Mentors — verified only, since only verified mentors can be assigned
+      const { data: tracksData } = await supabase.from('tracks').select('id, name');
+      const trackNameById = Object.fromEntries((tracksData || []).map(t => [t.id, t.name]));
+
       const { data: mentorsData } = await supabase.from('users').select(`
         id, full_name, role, status,
         mentor_profiles(*)
@@ -268,13 +282,16 @@ export default function AdminDashboard() {
           .filter(m => m.mentor_profiles?.[0]?.verified)
           .map(m => {
             const prof = m.mentor_profiles?.[0] || {};
+            // Real inputs only: resolved track name, no invented skills
+            // (the engine scores missing data neutrally instead of faking it).
+            const trackName = prof.track_id ? trackNameById[prof.track_id] : null;
             return {
               id: m.id,
               full_name: m.full_name,
               company: prof.company || 'Unknown',
               designation: prof.designation || 'Mentor',
-              tracks: ['Tech / Web Development'],
-              skills: ['React', 'Node.js', 'System Design'],
+              tracks: trackName ? [trackName] : [],
+              skills: [],
               currentStudentCount: loadByMentor[m.id] || 0,
               maxStudents: prof.max_students ?? 5,
               verified: true
@@ -381,6 +398,14 @@ export default function AdminDashboard() {
             appliedDate: u.created_at ? u.created_at.slice(0, 10) : 'Recent',
           };
         }));
+
+      // 2d. Platform analytics (backend aggregates; works under any RLS)
+      try {
+        const stats = await api.get('/admin/stats');
+        setAnalytics(stats);
+      } catch (err) {
+        console.error('Failed to load analytics:', err);
+      }
 
       // 3. Live Platform Counts
       const [
@@ -645,6 +670,14 @@ export default function AdminDashboard() {
                   ))}
                 </div>
               </div>
+
+              {/* Trends & funnel */}
+              {analytics && (
+                <div>
+                  <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-widest mb-3">📈 Trends & Funnel</p>
+                  <AnalyticsPanel stats={analytics} />
+                </div>
+              )}
 
               {/* Quick action links */}
               <div className="grid sm:grid-cols-3 gap-3">

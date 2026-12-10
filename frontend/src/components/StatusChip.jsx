@@ -5,7 +5,7 @@ const PRESETS = {
   open:        'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30 shadow-[0_0_10px_rgba(16,185,129,0.2)]',
   in_progress: 'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30 shadow-[0_0_10px_rgba(245,166,35,0.2)]',
   completed:   'bg-white/10 text-white border-white/20',
-  closed:      'bg-slate-800 text-slate-400 border-slate-700',
+  closed:      'bg-slate-800 text-slate-300 border-slate-700',
   active:      'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30',
   pending:     'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30',
   accepted:    'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30',

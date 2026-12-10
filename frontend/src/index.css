@@ -152,6 +152,28 @@ body {
   }
 }
 
+/* ── Print (portfolio PDF export) ──────────────────────────────────────────── */
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  /* Decorative dark canvases would print as noise — drop them */
+  .bg-grid {
+    background-image: none;
+  }
+  .bg-radial-spotlight {
+    background: none;
+  }
+  /* Credential links print their URLs so the PDF stays useful on paper */
+  a.print-url::after {
+    content: " (" attr(href) ")";
+    font-size: 10px;
+    color: #1d4ed8;
+    word-break: break-all;
+  }
+}
+
 /* Smooth custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

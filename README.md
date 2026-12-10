@@ -87,6 +87,17 @@ Open `http://localhost:5173`.
 
 ---
 
+## Testing
+
+| Suite | Command | What it covers |
+|---|---|---|
+| Backend | `cd backend && npm test` | API gates vs a stubbed Supabase (auth, apply chain, goals, rate/endorse, mentorships, hardening, notifications, messaging, real-server wiring) |
+| Frontend | `cd frontend && npm test` | Matching-engine units + component tests (vitest + jsdom) |
+| Database | `./supabase/tests/run.sh` | Full migration chain + idempotency + privilege-trigger tamper matrix on ephemeral Postgres (needs local `initdb`/`psql`) |
+| Everything | `./scripts/verify-all.sh` | All suites above plus the production build |
+
+---
+
 ## Production Deploy
 
 ### Frontend → Vercel
@@ -159,20 +170,36 @@ The `.github/workflows/keepalive.yml` will then ping Supabase every 5 days autom
 | PUT | `/auth/profile/me` | Auth |
 | GET | `/auth/tracks` | Public |
 | POST | `/mentorships/request` | Student |
+| GET | `/mentorships` | Student, Mentor, Admin (own scope) |
 | GET | `/mentorships/pending` | Admin |
 | POST | `/mentorships/:id/assign` | Admin |
 | POST | `/mentorships/:id/goals` | Mentor |
-| GET | `/goals?mentorship_id=` | Auth |
+| GET | `/mentorships/:id/messages` | Participant, Admin |
+| POST | `/mentorships/:id/messages` | Participant |
+| PUT | `/mentorships/:id/messages/read` | Participant, Admin |
+| GET | `/goals?mentorship_id=` | Member, Admin |
 | PUT | `/goals/:id/complete` | Student, Mentor |
 | POST | `/projects` | Business (verified) |
 | GET | `/projects` | Public |
 | GET | `/projects/:id` | Public |
+| GET | `/projects/mine` | Business |
+| PUT | `/projects/:id` | Business (own; content + open↔closed) |
+| DELETE | `/projects/:id` | Business (own; only if untouched) |
 | POST | `/projects/:id/apply` | Student |
 | POST | `/projects/:id/submit` | Student (accepted) |
+| GET | `/applications?project_id=` | Business, Mentor, Admin (own scope) |
 | POST | `/applications/:id/accept` | Business |
+| GET | `/submissions` | Auth (own scope) |
+| GET | `/submissions/needs-review` | Business, Mentor |
+| GET | `/submissions/:id` | Participant, Admin |
 | POST | `/submissions/:id/rate` | Business |
 | POST | `/submissions/:id/endorse` | Mentor |
 | GET | `/students/:id/portfolio` | Public |
+| GET | `/notifications` | Auth (own) |
+| PUT | `/notifications/:id/read` | Auth (own) |
+| PUT | `/notifications/read-all` | Auth (own) |
+| GET | `/admin/stats` | Admin |
+| DELETE | `/applications/:id` | Student (own pending) |
 
 ---
 

@@ -39,7 +39,7 @@ export default function MentorCard({ mentor, mentorProfile, compact = false }) {
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className="text-base font-bold text-white">{mentor.full_name}</h3>
-            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/25 uppercase tracking-wider">
+            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/25 uppercase tracking-wider">
               Verified Mentor
             </span>
           </div>

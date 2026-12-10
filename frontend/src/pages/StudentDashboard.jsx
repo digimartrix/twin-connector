@@ -4,10 +4,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronRight, Sparkles, Target, Briefcase, Award, CheckCircle2, Star, TrendingUp,
   Search, FileText, Bell, User, UserCheck, ExternalLink, SlidersHorizontal, ArrowRight, ShieldCheck, X, Plus, Save,
-  Brain, Zap, Lock, Route
+  Brain, Zap, Lock, Route, MessageCircle
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
+import { computeAvgRating, computeActiveDays } from '../lib/dashboardStats';
 import { runPlatformIntelligence, rankProjectsForStudent } from '../lib/platformIntelligence';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
@@ -74,6 +75,7 @@ export default function StudentDashboard() {
   const [submissionsCount, setSubmissionsCount] = useState(0);
   const [verifiedSubmissions, setVerifiedSubmissions] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [appsError, setAppsError] = useState('');
   const [tracksList, setTracksList] = useState([]);
   const [selectedTrackId, setSelectedTrackId] = useState(profile?.track_id || '');
   const [profYear, setProfYear] = useState(profile?.year_of_study || 3);
@@ -131,8 +133,8 @@ export default function StudentDashboard() {
     if (tabParam) setActiveTab(tabParam);
 
     if (user?.id) {
-      // 1. Fetch available projects
-      supabase.from('projects').select('*, business_profile:business_profiles(*)').then(({data}) => {
+      // 1. Fetch available (open) projects
+      supabase.from('projects').select('*, business_profile:business_profiles(*)').eq('status', 'open').then(({data}) => {
         if(data) setProjects(data);
       });
 
@@ -166,20 +168,13 @@ export default function StudentDashboard() {
           }
         });
 
-      // 2. Fetch or Auto-Assign mentor assignment in real-time
       // 2. Load own mentorship (pending or active) — assignment is done by admins
       loadMentorship();
 
       // 3. Goals load in the dedicated mentorship-scoped effect below
+      // (submissionsCount comes solely from the verified list above)
 
-      // 4. Fetch submissions (for verified projects count)
-      supabase.from('submissions').select('id', { count: 'exact' })
-        .eq('student_id', user.id).eq('mentor_endorsed', true)
-        .then(({count}) => {
-          setSubmissionsCount(count || 0);
-        });
-
-      // 5. Realtime DB Listener for live updates
+      // 4. Realtime DB Listener for live updates
       const channel = supabase.channel(`student_realtime_${user.id}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorships', filter: `student_id=eq.${user.id}` }, loadMentorship)
         .subscribe();
@@ -233,14 +228,26 @@ export default function StudentDashboard() {
     year_of_study: profile?.year_of_study || 3,
   }), [profSkills, profile]);
 
+  // Real averages from verified submissions (no placeholders)
+  const avgRating = useMemo(
+    () => computeAvgRating(verifiedSubmissions),
+    [verifiedSubmissions]
+  );
+
+  // Real weekly activity: distinct days with submissions or goal updates in the last 7 days
+  const activeDaysThisWeek = useMemo(
+    () => computeActiveDays(verifiedSubmissions, goals),
+    [verifiedSubmissions, goals]
+  );
+
   const aiSnapshot = useMemo(() =>
     runPlatformIntelligence(
       studentForAI,
       mentor ? [{ ...(mentorProfile || {}), ...mentor }] : [],
       projects,
-      { goals, portfolioCount: submissionsCount, weekStreak: 1 }
+      { goals, portfolioCount: submissionsCount, weekStreak: activeDaysThisWeek }
     ),
-  [studentForAI, mentor, mentorProfile, goals, projects, submissionsCount]);
+  [studentForAI, mentor, mentorProfile, goals, projects, submissionsCount, activeDaysThisWeek]);
 
   const rankedProjects = useMemo(() =>
     rankProjectsForStudent(studentForAI, projects),
@@ -250,6 +257,17 @@ export default function StudentDashboard() {
   function switchTab(t) {
     setActiveTab(t);
     setSearchParams({ tab: t });
+  }
+
+  async function handleWithdraw(appId) {
+    if (!window.confirm('Withdraw this application? The company will no longer see it.')) return;
+    setAppsError('');
+    try {
+      await api.delete(`/applications/${appId}`);
+      setApplications(prev => prev.filter(a => a.id !== appId));
+    } catch (err) {
+      setAppsError(`Could not withdraw: ${err.message}`);
+    }
   }
 
   async function toggleGoal(goalId) {
@@ -361,8 +379,8 @@ export default function StudentDashboard() {
 
                   <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-4.5 flex flex-col justify-between">
                     <span className="text-xs text-slate-400 font-medium mb-2">Client Rating</span>
-                    <p className="text-2xl font-bold font-mono text-white">{submissionsCount > 0 ? '5.0 / 5' : '—'}</p>
-                    <p className="text-[11px] text-slate-400 mt-1">{submissionsCount > 0 ? 'Client feedback' : 'Ready for first project'}</p>
+                    <p className="text-2xl font-bold font-mono text-white">{avgRating != null ? `${avgRating} / 5` : '—'}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{avgRating != null ? 'Average client feedback' : 'Ready for first project'}</p>
                   </div>
 
                   <div className="bg-[#0C1220] border border-white/[0.08] rounded-2xl p-4.5 flex flex-col justify-between">
@@ -488,7 +506,17 @@ export default function StudentDashboard() {
                   </div>
                 )}
                 {mentor ? (
-                  <MentorCard mentor={mentor} mentorProfile={mentorProfile} />
+                  <div className="space-y-3">
+                    <MentorCard mentor={mentor} mentorProfile={mentorProfile} />
+                    {mentorshipId && (
+                      <Link
+                        to={`/messages/${mentorshipId}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#3B82F6]/20 border border-[#3B82F6]/30 px-4 py-2 rounded-full hover:bg-[#3B82F6]/30 transition-all"
+                      >
+                        <MessageCircle size={14} /> Message your mentor
+                      </Link>
+                    )}
+                  </div>
                 ) : mentorshipStatus === 'pending' ? (
                   <div className="p-6 rounded-2xl bg-[#0F172A] border border-[#FF9F1C]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
@@ -748,6 +776,12 @@ export default function StudentDashboard() {
                 <span className="text-xs font-mono text-slate-400">Real-time sync active</span>
               </div>
 
+              {appsError && (
+                <div className="p-3 rounded-xl bg-[#FF5A5A]/10 border border-[#FF5A5A]/30 text-xs text-[#FF8A8A]">
+                  {appsError}
+                </div>
+              )}
+
               <div className="bg-[#0C1220] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.06] overflow-hidden">
                 {mentor && (
                   <div className="p-4 flex items-center justify-between gap-4">
@@ -764,9 +798,20 @@ export default function StudentDashboard() {
                       <p className="text-sm font-semibold text-white">Application: {app.project?.title || 'Project'}</p>
                       <p className="text-xs text-slate-400 mt-0.5">Status: {app.status}</p>
                     </div>
-                    <Link to={`/projects/${app.project?.id}`} className="text-xs font-semibold text-[#3B82F6] hover:underline">
-                      Open →
-                    </Link>
+                    <div className="flex items-center gap-3 flex-shrink-0">
+                      {app.status === 'applied' && (
+                        <button
+                          type="button"
+                          onClick={() => handleWithdraw(app.id)}
+                          className="text-xs font-semibold text-slate-500 hover:text-red-400 transition-colors cursor-pointer"
+                        >
+                          Withdraw
+                        </button>
+                      )}
+                      <Link to={`/projects/${app.project?.id}`} className="text-xs font-semibold text-[#3B82F6] hover:underline">
+                        Open →
+                      </Link>
+                    </div>
                   </div>
                 ))}
                 {verifiedSubmissions.map(sub => (

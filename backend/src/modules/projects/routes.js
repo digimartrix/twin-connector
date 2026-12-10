@@ -2,6 +2,7 @@ import express from 'express';
 import { supabase } from '../../lib/supabase.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/roleGuard.js';
+import { notify } from '../../lib/notify.js';
 import { applyRateLimit } from '../../middleware/rateLimit.js';
 
 const router = express.Router();
@@ -35,6 +36,97 @@ router.post('/', requireAuth, requireRole('business'), async (req, res) => {
 
     if (error) return res.status(400).json({ error: error.message });
     res.status(201).json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /projects/:id — owning business edits content or toggles open/closed.
+// Workflow states (in_progress/completed) are owned by the accept/submit flow,
+// not by manual edits.
+const EDITABLE_PROJECT_COLUMNS = ['title', 'description', 'track_id', 'skills_required', 'deadline'];
+
+router.put('/:id', requireAuth, requireRole('business'), async (req, res) => {
+  try {
+    const { id: projectId } = req.params;
+    const { data: project } = await supabase
+      .from('projects')
+      .select('id, business_id, status')
+      .eq('id', projectId)
+      .single();
+
+    if (!project) return res.status(404).json({ error: 'Project not found.' });
+    if (project.business_id !== req.user.id) {
+      return res.status(403).json({ error: 'Not your project.' });
+    }
+
+    const patch = {};
+    for (const col of EDITABLE_PROJECT_COLUMNS) {
+      if (req.body?.[col] !== undefined) patch[col] = req.body[col];
+    }
+
+    if (req.body?.status !== undefined) {
+      const next = req.body.status;
+      const allowed =
+        (project.status === 'open' && (next === 'closed' || next === 'open')) ||
+        (project.status === 'closed' && (next === 'open' || next === 'closed'));
+      if (!allowed) {
+        return res.status(400).json({
+          error: `Cannot move a ${project.status} project to ${next}. Only open ↔ closed transitions are allowed.`,
+        });
+      }
+      patch.status = next;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      return res.status(400).json({ error: 'Nothing to update.' });
+    }
+
+    const { data, error } = await supabase
+      .from('projects')
+      .update(patch)
+      .eq('id', projectId)
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /projects/:id — owning business deletes only untouched projects.
+// Anything with applications or submissions must be closed instead, so no
+// applicant or submission history silently disappears.
+router.delete('/:id', requireAuth, requireRole('business'), async (req, res) => {
+  try {
+    const { id: projectId } = req.params;
+    const { data: project } = await supabase
+      .from('projects')
+      .select('id, business_id')
+      .eq('id', projectId)
+      .single();
+
+    if (!project) return res.status(404).json({ error: 'Project not found.' });
+    if (project.business_id !== req.user.id) {
+      return res.status(403).json({ error: 'Not your project.' });
+    }
+
+    const [{ count: appCount }, { count: subCount }] = await Promise.all([
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('project_id', projectId),
+      supabase.from('submissions').select('id', { count: 'exact', head: true }).eq('project_id', projectId),
+    ]);
+
+    if ((appCount || 0) > 0 || (subCount || 0) > 0) {
+      return res.status(409).json({
+        error: 'This project has applicants or submissions. Close it instead of deleting so history is preserved.',
+      });
+    }
+
+    const { error } = await supabase.from('projects').delete().eq('id', projectId);
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ message: 'Project deleted.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -128,7 +220,7 @@ router.post('/:id/apply', requireAuth, requireRole('student'), applyRateLimit, a
 
     // Verify project is open
     const { data: project } = await supabase
-      .from('projects').select('status').eq('id', projectId).single();
+      .from('projects').select('status, business_id, title').eq('id', projectId).single();
 
     if (project?.status !== 'open') {
       return res.status(400).json({ error: 'This project is no longer accepting applications.' });
@@ -142,6 +234,12 @@ router.post('/:id/apply', requireAuth, requireRole('student'), applyRateLimit, a
     }).select().single();
 
     if (error) return res.status(400).json({ error: error.message });
+    await notify(project.business_id, {
+      type: 'application_received',
+      title: 'New applicant',
+      message: `${req.user.full_name || 'A student'} applied to "${project.title || 'your project'}".`,
+      link: '/dashboard',
+    });
     res.status(201).json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -175,6 +273,14 @@ router.post('/:id/submit', requireAuth, requireRole('student'), applyRateLimit, 
     }, { onConflict: 'project_id,student_id' }).select().single();
 
     if (error) return res.status(400).json({ error: error.message });
+    const { data: project } = await supabase
+      .from('projects').select('business_id, title').eq('id', projectId).single();
+    await notify(project?.business_id, {
+      type: 'submission_received',
+      title: 'Work submitted for review',
+      message: `${req.user.full_name || 'A student'} submitted work on "${project?.title || 'your project'}".`,
+      link: `/submissions/${data.id}`,
+    });
     res.status(201).json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
