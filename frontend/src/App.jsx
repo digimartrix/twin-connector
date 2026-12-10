@@ -19,6 +19,7 @@ const Notifications       = lazy(() => import('./pages/Notifications'));
 const Profile             = lazy(() => import('./pages/Profile'));
 const Legal               = lazy(() => import('./pages/Legal'));
 import CookieConsent      from './components/CookieConsent';
+import ErrorBoundary      from './components/ErrorBoundary';
 
 function PageFallback() {
   return (
@@ -63,7 +64,8 @@ function OwnPortfolioRedirect() {
 // ── App ───────────────────────────────────────────────────────
 export default function App() {
   return (
-    <BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
       <AuthProvider>
         <Suspense fallback={<PageFallback />}>
           <Routes>
@@ -132,5 +134,6 @@ export default function App() {
         <CookieConsent />
       </AuthProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }

@@ -11,7 +11,7 @@ const SECTIONS = {
     blocks: [
       {
         heading: '1. Who We Are',
-        body: 'Twin Connect is operated by DigiMartrix, based in Krishnagiri, Tamil Nadu, India. We provide a career credentialing and mentorship platform connecting college students, industry mentors, and businesses.',
+        body: 'Twin Connect is operated by DigiMartrix. We provide a global career credentialing and mentorship platform connecting university students, industry mentors, and hiring businesses worldwide.',
       },
       {
         heading: '2. User Data We Collect',
@@ -26,8 +26,8 @@ const SECTIONS = {
         body: 'Your public portfolio URL displays only your name, college/track metadata, and dual-verified project endorsements. Private contact details (email and phone number) are never exposed on public portfolio pages.',
       },
       {
-        heading: '5. Applicable Law & Your Rights (India DPDP Act 2023)',
-        body: 'In accordance with India’s Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000, you have the right to access, correct, or request deletion of your personal data at any time by contacting DigiMartrix support.',
+        heading: '5. Global Privacy Rights (GDPR, CCPA & DPDP Act)',
+        body: 'In accordance with international data protection standards—including the EU/UK GDPR, California CCPA, and India’s DPDP Act 2023—you have the right to access, export, correct, or request deletion of your personal data at any time by contacting DigiMartrix support.',
       },
     ],
   },
@@ -38,7 +38,7 @@ const SECTIONS = {
     blocks: [
       {
         heading: '1. Acceptance of Terms',
-        body: 'By creating an account or accessing Twin Connect, you agree to these Terms and Conditions and our Privacy Policy. Twin Connect is operated by DigiMartrix (Krishnagiri, Tamil Nadu, India).',
+        body: 'By creating an account or accessing Twin Connect, you agree to these Terms and Conditions and our Privacy Policy. Twin Connect is operated by DigiMartrix.',
       },
       {
         heading: '2. Deliverable Originality & Integrity',
@@ -84,7 +84,7 @@ const SECTIONS = {
     blocks: [
       {
         heading: '1. Free Student & Early Partner Access',
-        body: 'Phase 1 student enrollment, mentor matching, project applications, and public dual-verified portfolios on Twin Connect are completely free (₹0). No payment is collected from students to join or submit projects.',
+        body: 'Student enrollment, mentor matching, project applications, and public dual-verified portfolios on Twin Connect are free worldwide. No payment is collected from students to join or submit projects.',
       },
       {
         heading: '2. Paid Services & Institutional Plans',

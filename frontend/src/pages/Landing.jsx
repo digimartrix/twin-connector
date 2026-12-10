@@ -35,7 +35,7 @@ const IMPACT_STATS = [
   { label: 'Verification Standard', value: '2-Step', sub: 'Business + Mentor sign-off' },
   { label: 'Commercial Tracks', value: '04', sub: 'Engineering, Design, Growth, Data' },
   { label: 'Credential Format', value: 'Public URL', sub: 'Inspectable deliverables & reviews' },
-  { label: 'Student Enrollment', value: '₹0', sub: 'Free for verified college talent' },
+  { label: 'Student Enrollment', value: 'Free', sub: 'Free for verified students worldwide' },
 ];
 
 const STEPS = [
