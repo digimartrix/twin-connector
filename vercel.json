@@ -19,8 +19,12 @@
       "dest": "backend/src/index.js"
     },
     {
-      "src": "/(.*)",
+      "src": "/(assets/.*|icons/.*|sw\\.js|workbox-.*\\.js|registerSW\\.js|manifest\\.webmanifest|favicon\\.svg|logo\\.png)",
       "dest": "frontend/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "frontend/index.html"
     }
   ]
 }
